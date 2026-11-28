@@ -146,7 +146,24 @@
         if (line && width(tryLine, weight, size) > max) { lines.push(line); line = w; } else line = tryLine;
       });
       if (line) lines.push(line);
+      /* build 219: in Arabic a last line of figures alone ("22.") has no letter to set its direction, so its full stop
+         lands on the wrong side: the word before it comes down with it */
+      var k = lines.length - 1, p = k > 0 ? lines[k - 1].lastIndexOf(' ') : -1;
+      if (RTL && p > 0 && /^[0-9 .,:%]+$/.test(lines[k])) { lines[k] = lines[k - 1].slice(p + 1) + ' ' + lines[k]; lines[k - 1] = lines[k - 1].slice(0, p); }
       return lines;
+    }
+    /* build 219: every word kept. A word wider than the column is broken, never cut. */
+    function wrapAll(s, max, weight, size) {
+      var out = [];
+      wrap(clean(s).replace(/\s+/g, ' ').trim(), max, weight, size).forEach(function (l) {
+        while (l.length > 1 && width(l, weight, size) > max) {
+          var n = l.length - 1;
+          while (n > 1 && width(l.slice(0, n), weight, size) > max) n--;
+          out.push(l.slice(0, n)); l = l.slice(n);
+        }
+        out.push(l);
+      });
+      return out.length ? out : [''];
     }
     function box(x, y, w, h, hex) { doc.setFillColor(hex); doc.rect(mx(x, w), y, w, h, 'F'); }
     function rule(x, y, w, hex, lw) { doc.setDrawColor(hex || RULE); doc.setLineWidth(lw || 0.5); doc.line(mx(x, 0), y, mx(x + w, 0), y); }
@@ -155,7 +172,9 @@
     function fmt(v, type) {
       if (v === null || v === undefined || v === '') return '—';
       if ((type === 'date' || type === 'datetime') && v instanceof Date && !isNaN(v.getTime())) {
-        return date(v) + (type === 'datetime' ? '  ' + two(v.getHours()) + ':' + two(v.getMinutes()) : '');
+        /* build 219: in Arabic a comma stands before the time. Two spaces alone made "2026  00:45" one left-to-right
+           run, so the time printed before the year. */
+        return date(v) + (type === 'datetime' ? (RTL ? String.fromCharCode(0x060C) + ' ' : '  ') + two(v.getHours()) + ':' + two(v.getMinutes()) : '');
       }
       if (typeof v === 'number' && isFinite(v)) {
         if (type === 'pct') return Math.round(v * 100) + '%';
@@ -411,25 +430,32 @@
          (a price printed as "EGP 39,123,0…"), it only gets smaller. */
       var fixed = function (c) { return numeric(c.type) || c.type === 'date' || c.type === 'datetime'; };
       var zs = tb.cols.map(function (c, j) {
-        var wt = numeric(c.type) ? 'medium' : 'normal', max = ws[j] - 2 * PAD, lim = fixed(c) ? 5.4 : 6.4, z = 7.8;
+        var wt = numeric(c.type) ? 'medium' : 'normal', max = ws[j] - 2 * PAD, lim = c.wrap ? 7 : fixed(c) ? 5.4 : 6.4, z = 7.8;
         rowsAll.forEach(function (r) { var raw = fmt(r[j], c.type); while (z > lim && width(raw, wt, z) > max) z -= 0.2; });
         return Math.max(lim, z);
       });
+      /* build 219: a column marked "wrap" keeps every word, on as many lines as it needs; the row grows with it */
+      var LEAD = 9.4, deepRow = rowsAll.map(function (r) {
+        return tb.cols.reduce(function (n, c, j) { return c.wrap ? Math.max(n, wrapAll(fmt(r[j], c.type), ws[j] - 2 * PAD, 'normal', zs[j]).length) : n; }, 1);
+      });
+      var tall = function (i) { return rh + (deepRow[i] - 1) * LEAD; };
       rowsAll.forEach(function (r, i) {
         /* the total never goes onto a page by itself: the last row goes with it */
-        if (!fits(rh + (tb.total && i === rowsAll.length - 1 ? rh + 4 : 0))) { more(); title(true); header(); }
-        if (i % 2) box(M, y, avail, rh, BANDROW);
+        var rr = tall(i);
+        if (!fits(rr + (tb.total && i === rowsAll.length - 1 ? rh + 4 : 0))) { more(); title(true); header(); }
+        if (i % 2) box(M, y, avail, rr, BANDROW);
         tb.cols.forEach(function (c, j) {
           /* build 119: a cell that does not fit gets smaller type first; a figure or a date is never cut
              (a price printed as "EGP 39,123,0…"), a name is cut only as the last resort */
           var raw = fmt(r[j], c.type), wt = numeric(c.type) ? 'medium' : 'normal', z = zs[j], max = ws[j] - 2 * PAD;
+          if (c.wrap) { wrapAll(raw, max, wt, z).forEach(function (l, k) { put(l, xs[j] + PAD, y + 11.5 + k * LEAD, 'normal', z, raw === '—' ? FAINT : INK); }); return; }
           var s = fixed(c) ? raw : fit(raw, max, wt, z);
           if (c.h === '#') put(s, xs[j] + ws[j] - PAD, y + 11.5, 'semi', z, ACCENT, 'end');
           else if (numeric(c.type)) put(s, xs[j] + ws[j] - PAD, y + 11.5, 'medium', z, INK, 'end');
           else put(s, xs[j] + PAD, y + 11.5, 'normal', z, raw === '—' ? FAINT : INK);
         });
-        rule(M, y + rh, avail, RULE, 0.45);
-        y += rh;
+        rule(M, y + rr, avail, RULE, 0.45);
+        y += rr;
       });
       if (tb.total) {
         if (!fits(rh + 4)) { more(); title(true); header(); }
