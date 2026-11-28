@@ -114,7 +114,7 @@
       return (d > 0 ? '▲ ' : '▼ ') + t(d > 0 ? '{n} more than the time before' : '{n} less than the time before', { n: money ? egp(Math.abs(d)) : Math.abs(d) });
     }
     function entryTable(title, list, noCo) {
-      var cols = [{ h: t('When'), w: 20, type: 'datetime' }, { h: t('What'), w: 20 }].concat(noCo ? [] : [{ h: t('Brokerage company'), w: 24 }]).concat([{ h: t('Sales agent'), w: 22 }, { h: t('Units, plans'), w: 34 }, { h: t('Price, EGP'), w: 15, type: 'money' }]);
+      var cols = [{ h: t('When'), w: 20, type: 'datetime' }, { h: t('What'), w: 20 }].concat(noCo ? [] : [{ h: t('Brokerage company'), w: 24 }]).concat([{ h: t('Sales agent'), w: 22 }, { h: t('Units, plans'), w: 34, wrap: true }, { h: t('Price, EGP'), w: 15, type: 'money' }]);
       return { title: title, cols: cols, rows: list.map(function (e) {
         var u = e.kind === 'offer' ? parts(e).map(function (x) { return x.c + (x.p ? ' (' + planT(x.p) + ')' : ''); }).join(AR ? '، ' : ', ') : (e.unit_code || '') + (e.plan ? ' (' + planT(e.plan, e.plan_down, e.plan_years) + ')' : '');
         return [dateOf(e.on_date, e.at_min), A.KIND[A.kindOf(e)]].concat(noCo ? [] : [co(e.company_id)]).concat([pn(e.person_id) + (e.person2_id ? ' + ' + pn(e.person2_id) : ''), u, /contract|reserv/.test(e.kind) && e.value ? Number(e.value) : '']);
@@ -235,14 +235,16 @@
       }
 
       else if (key === 'company') {
-        var C = L.filter(function (e) { return e.company_id === arg; }).sort(newest), cr = C.filter(special), ct = C.filter(function (e) { return e.kind === 'contract'; }), nn = A.tally(C), un = {}, pp = {}, wh = {}, ex = {}, info = X.companies().filter(function (x) { return x.id === arg; })[0];
+        var C = L.filter(function (e) { return e.company_id === arg; }).sort(newest), cr = C.filter(special), ct = C.filter(function (e) { return e.kind === 'contract'; }), nn = A.tally(C, null, null, true), un = {}, pp = {}, wh = {}, ex = {}, info = X.companies().filter(function (x) { return x.id === arg; })[0];
         (have('sends') || []).forEach(function (s) { (ex[s.event_id] = ex[s.event_id] || []).push(s.offer_key); });
         C.forEach(function (e) { wh[e.person_id] = wh[e.person_id] || { n: 0, r: 0 }; wh[e.person_id].n++; if (special(e)) wh[e.person_id].r++; });
         cr.forEach(function (e) { var s1 = {}, s2 = {}; [e.offer_key || e.unit_code].concat(ex[e.id] || []).forEach(function (k) { parts({ offer_key: k }).forEach(function (x) { if (!s1[x.c]) { s1[x.c] = 1; un[x.c] = (un[x.c] || 0) + 1; } if (x.p && !s2[x.c + x.p]) { s2[x.c + x.p] = 1; pp[x.p] = (pp[x.p] || 0) + 1; } }); }); });
         var by = function (o, f) { return keys(o).sort(function (p, q) { return f(o[q]) - f(o[p]); }); }, id1 = function (x) { return x; };
         m.title = co(arg); m.kind = t('Brokerage company'); m.where = [t('Admin'), t('Companies'), m.title]; m.none = !C.length && !(have('co:' + arg) || []).length;
         m.big = ct.length ? egp(nn.value) : many(cr.length, 'request'); m.line = (ct.length ? many(ct.length, 'contract') : t('No contract in these dates')) + (C[0] ? ' · ' + t('last {date}', { date: day(C[0].on_date) }) : '');
-        m.tiles = [[t('Special requests'), nn.special], [t('Orientations and workshops'), nn.orientation + nn.workshop], [t('Meetings'), nn.meeting], [t('Reservations'), nn.reservation], [t('Contracts'), nn.contract], [t('Sales, EGP'), nn.value, 'money']];
+        var pt = A.parts(arg);
+        m.tiles = (pt ? [[t('State today'), pt.state, 'text']] : []).concat([[t('Special requests'), nn.special], [t('Orientations'), nn.orientation], [t('Workshops'), nn.workshop], [t('Meetings'), nn.meeting], [t('Reservations'), nn.reservation], [t('Contracts'), nn.contract], [t('Cancelled reservations'), nn.cancel], [t('Sales, EGP'), nn.value, 'money']]);
+        if (pt) m.blocks.push({ h: t('Requests, week by week'), html: A.bars(arg) });
         m.blocks.push({ h: t('Units sent to it'), rows: by(un, id1).map(function (k) { var st = unitState(k); return { nm: k, pill: st[1], pillc: st[0] === 'sold' ? 'g' : '', sub: unitLine(k), v: un[k], s: un[k] === 1 ? t('request') : t('requests'), go: 'unit:' + k }; }) });
         m.blocks.push({ h: t('Plans sent to it'), rows: by(pp, id1).map(function (k) { return { nm: planT(k), v: pp[k], s: t('sent') }; }) });
         m.blocks.push({ h: t('Who served it'), rows: by(wh, function (x) { return x.n; }).map(function (k) { return { nm: pn(k), sub: tl(tmOf(k)), v: wh[k].n, s: wh[k].n === 1 ? t('entry') : t('entries'), go: 'agent:' + k }; }) });
@@ -251,6 +253,8 @@
         var own = (have('co:' + arg) || []).map(function (h) { var p = X.person(h.by_id); return { what: CL[h.action] || h.action, by: p ? p.name : '', at: h.at }; }), serve = X.served(arg);
         m.blocks.push({ h: t('The company itself'), rows: [{ nm: t('Served by'), sub: serve, v: '' }].concat(info && !info.active ? [{ nm: t('Switched off'), v: '' }] : []).concat(own.map(function (x) { return { nm: x.what, sub: x.by, v: '', s: X.partAt(x.at, { day: 'numeric', month: 'short', year: 'numeric' }) }; })) });
         m.answer = ct.length ? t('{a} and {b}, worth {v}.', { a: many(cr.length, 'request'), b: many(ct.length, 'contract'), v: egp(nn.value) }) : t('{a} and {b}, no contract.', { a: many(cr.length, 'request'), b: many(nn.meeting, 'meeting') });
+        /* build 220: the manager's own pages of a company: its weeks, its sales agents and the unit types */
+        if (pt) pt.sections.forEach(function (x) { sec({ kicker: x.kicker, title: x.title, text: x.text, notes: x.notes, charts: x.charts, tables: x.tables, where: [t('Admin'), t('Companies'), m.title] }); });
         sec({ kicker: t('Offers'), title: t('Units sent to it'), text: [t('Every unit that went to this company in an offer, by how many requests carried it.')], notes: [m.answer], charts: keys(un).length ? [{ type: 'hbar', title: t('The first {n}, by requests', { n: Math.min(8, keys(un).length) }), rows: by(un, id1).slice(0, 8).map(function (k) { return [k, un[k], unitState(k)[1], P.orange]; }) }] : [], tables: [{ title: t('Units sent to it'), cols: [{ h: t('Unit'), w: 14 }, { h: t('Details'), w: 34 }, { h: t('Today'), w: 14 }, { h: t('Requests'), w: 12, type: 'int' }], rows: by(un, id1).map(function (k) { return [k, unitLine(k), unitState(k)[1], un[k]]; }) }, { title: t('Plans sent to it'), cols: [{ h: t('Payment plan'), w: 44 }, { h: t('Sent'), w: 12, type: 'int' }], rows: by(pp, id1).map(function (k) { return [planT(k), pp[k]]; }) }] });
         sec({ kicker: t('Sales agents'), title: t('Who served it'), text: [t('Everyone with an entry at this company in these dates.'), t('What the admin and the sales agents did with the company’s name, the newest first.')], notes: [t('Served by: {names}', { names: serve })], tables: [{ title: t('Who served it'), cols: [{ h: t('Sales agent'), w: 26 }, { h: t('Team'), w: 26 }, { h: t('Special requests'), w: 12, type: 'int' }, { h: t('Every entry'), w: 12, type: 'int' }], rows: by(wh, function (x) { return x.n; }).map(function (k) { return [pn(k), tl(tmOf(k)), wh[k].r, wh[k].n]; }) }].concat(own.length ? [{ title: t('On the list'), cols: [{ h: t('When'), w: 20, type: 'datetime' }, { h: t('What'), w: 34 }, { h: t('By'), w: 26 }], rows: own.map(function (x) { return [new Date(x.at), x.what, x.by]; }) }] : []) });
         var hist = entryTable(t('The whole history'), C, true); hist.whole = true;
@@ -262,9 +266,9 @@
         E.forEach(function (e) { if (e.company_id) ccs[e.company_id] = (ccs[e.company_id] || 0) + 1; });
         m.title = T ? tl(X.team(arg)) : pn(arg); m.kind = T ? t('Team') : t('Sales agent'); m.none = !E.length;
         m.big = egp(z.value); m.line = many(z.contract, 'contract') + ' · ' + (T ? dirOf(X.team(arg)) : tl(tmOf(arg))); m.vs = zb ? vsT(z.value, zb.value, true) : '';
-        m.tiles = [[t('Special requests'), z.special], [t('Broadcasts'), z.broadcast], [t('Orientations and workshops'), z.orientation + z.workshop], [t('Meetings'), z.meeting], [t('Reservations'), z.reservation], [t('Contracts'), z.contract]];
+        m.tiles = [[t('Special requests'), z.special], [t('Broadcasts'), z.broadcast], [t('Orientations'), z.orientation], [t('Workshops'), z.workshop], [t('Meetings'), z.meeting], [t('Reservations'), z.reservation], [t('Contracts'), z.contract]];
         var mem = T ? X.people().filter(function (p) { return p.team_id === arg && p.role === 'sales' && (p.active || E.some(function (e) { return mine(e, p.id); })); }).map(function (p) { return { p: p, x: A.tally(L, p.id) }; }).sort(function (p, q) { return q.x.value - p.x.value || q.x.special - p.x.special; }) : [];
-        if (T) m.blocks.push({ h: t('Sales agents'), rows: mem.map(function (q) { return { nm: q.p.name, sub: many(q.x.special, 'request') + ' · ' + many(q.x.orientation + q.x.workshop, 'visit') + ' · ' + many(q.x.meeting, 'meeting'), v: A.short(q.x.value), s: t('EGP sales'), go: 'agent:' + q.p.id }; }) });
+        if (T) m.blocks.push({ h: t('Sales agents'), rows: mem.map(function (q) { return { nm: q.p.name, sub: many(q.x.special, 'request') + ' · ' + many(q.x.orientation, 'orientation') + ' · ' + many(q.x.workshop, 'workshop') + ' · ' + many(q.x.meeting, 'meeting'), v: A.short(q.x.value), s: t('EGP sales'), go: 'agent:' + q.p.id }; }) });
         m.blocks.push({ h: t('Companies'), rows: keys(ccs).sort(function (p, q) { return ccs[q] - ccs[p]; }).map(function (k) { return { nm: co(k), v: ccs[k], s: ccs[k] === 1 ? t('entry') : t('entries'), go: 'company:' + k }; }) });
         m.blocks.push({ h: t('Every entry'), ev: E });
         m.answer = t('{a} and {b} in these dates.', { a: many(z.special, 'request'), b: many(z.contract, 'contract') });
@@ -276,13 +280,13 @@
       else if (key === 'team') {
         var zt = A.tally(L), zw = BL && A.tally(BL);
         m.title = t('Team activity'); m.kind = t('Every team'); m.old = 'team'; m.none = !L.length; m.big = t('Special requests: {n}', { n: zt.special }); m.line = t('Broadcasts: {n}', { n: zt.broadcast }) + ' · ' + many(zt.meeting, 'meeting'); m.vs = zw ? vsT(zt.special, zw.special) : '';
-        m.tiles = [[t('Orientations and workshops'), zt.orientation + zt.workshop], [t('Meetings'), zt.meeting], [t('Contracts'), zt.contract], [t('Sales, EGP'), A.short(zt.value)]];
-        m.blocks.push({ h: t('Teams'), rows: X.teams().map(function (tm) { return { tm: tm, x: A.tally(L, null, tm.id) }; }).sort(function (p, q) { return q.x.special - p.x.special; }).map(function (q) { return { nm: tl(q.tm), sub: dirOf(q.tm) + ' · ' + many(q.x.meeting, 'meeting'), v: q.x.special, s: t('requests'), go: 'agent:' + q.tm.id }; }) });
-        m.blocks.push({ h: t('Sales agents'), rows: X.people().filter(function (p) { return p.role === 'sales' && p.active; }).map(function (p) { return { p: p, x: A.tally(L, p.id) }; }).sort(function (p, q) { return q.x.special - p.x.special; }).map(function (q) { return { nm: q.p.name, sub: tl(X.team(q.p.team_id)), v: q.x.special, s: t('requests'), go: 'agent:' + q.p.id }; }) });
+        m.tiles = [[t('Orientations'), zt.orientation], [t('Workshops'), zt.workshop], [t('Meetings'), zt.meeting], [t('Contracts'), zt.contract], [t('Sales, EGP'), A.short(zt.value)]];
+        m.blocks.push({ h: t('Teams'), rows: X.teams().map(function (tm) { return { tm: tm, x: A.tally(L, null, tm.id) }; }).sort(function (p, q) { return q.x.special - p.x.special; }).map(function (q) { return { nm: tl(q.tm), sub: many(q.x.orientation, 'orientation') + ' · ' + many(q.x.workshop, 'workshop') + ' · ' + many(q.x.meeting, 'meeting'), v: q.x.special, s: t('requests'), go: 'agent:' + q.tm.id }; }) });
+        m.blocks.push({ h: t('Sales agents'), rows: X.people().filter(function (p) { return p.role === 'sales' && p.active; }).map(function (p) { return { p: p, x: A.tally(L, p.id) }; }).sort(function (p, q) { return q.x.special - p.x.special; }).map(function (q) { return { nm: q.p.name, sub: many(q.x.orientation, 'orientation') + ' · ' + many(q.x.workshop, 'workshop') + ' · ' + many(q.x.meeting, 'meeting'), v: q.x.special, s: t('requests'), go: 'agent:' + q.p.id }; }) });
       }
       else if (key === 'companies') {
-        var st = A.states(r), stb = b && A.states(b);
-        m.title = t('All companies'); m.kind = t('Companies'); m.old = 'companies'; m.big = t('{a} of {b}', { a: st.active.length, b: A.listed().length }); m.line = t('companies were sent an offer'); m.vs = stb ? vsT(st.active.length, stb.active.length) : '';
+        var st = A.states(r), stb = b && A.states(b, b.to);
+        m.title = t('All companies'); m.kind = t('Companies'); m.old = 'companies'; m.big = t('{a} of {b}', { a: st.active.length, b: A.pool().length }); m.line = t('companies are active today: an offer was sent to them in the last two weeks'); m.vs = stb ? vsT(st.active.length, stb.active.length) : '';
         m.tiles = ['active', 'quiet', 'inactive', 'never'].map(function (k) { return [A.STATE[k], st[k].length]; });
         ['active', 'quiet', 'inactive', 'never'].forEach(function (k) { m.blocks.push({ h: A.STATE[k], rows: st[k].map(function (x) { return { nm: x.c.name, sub: x.b.last ? t('last {date}', { date: day(x.b.last) }) : '', v: k === 'never' ? '' : k === 'active' ? x.b.inR : x.b.n, s: k === 'never' ? '' : t('requests'), go: 'company:' + x.c.id }; }) }); });
       }
@@ -303,12 +307,12 @@
         m.answer = t('{n} in these dates.', { n: many(K.length, 'change') });
         sec({ kicker: t('History'), title: t('What changed'), text: [t('Every change, removal and added entry, with the old value, the new one and the reason. Nobody can edit these lines.')], notes: [m.answer], tables: [{ pdfOnly: true, title: t('What changed'), cols: [{ h: t('When'), w: 20, type: 'datetime' }, { h: t('Entry'), w: 19, wrap: true }, { h: t('What'), w: 15, wrap: true }, { h: t('Old value'), w: 30, wrap: true }, { h: t('New value'), w: 30, wrap: true }, { h: t('Reason'), w: 25, wrap: true }], rows: [].concat.apply([], K.map(function (x) { var l = x.h.action === 'edit' ? MM.corrected(x.d.changed || [], true) : [[x.what, '', '']]; return l.map(function (c) { return [new Date(x.h.at), x.title, c[0], c[1], c[2], x.d.reason ? t(x.d.reason) : '']; }); })) }, { excelOnly: true, title: t('What changed'), cols: [{ h: t('When'), w: 20, type: 'datetime' }, { h: t('By'), w: 18 }, { h: t('What'), w: 16 }, { h: t('Entry'), w: 26 }, { h: t('Brokerage company'), w: 22 }, { h: t('Sales agent'), w: 20 }, { h: t('Old value and new value'), w: 60 }, { h: t('Reason'), w: 24 }], rows: K.map(function (x) { return [new Date(x.h.at), x.by, x.what, x.title, co(x.d.company_id), pn(x.d.person_id), x.ch.join(AR ? '؛ ' : '; '), x.d.reason ? t(x.d.reason) : '']; }) }] });
       }
-      m.blocks = m.blocks.filter(function (x) { return (x.rows || x.ev).length; });
+      m.blocks = m.blocks.filter(function (x) { return x.html || (x.rows || x.ev).length; });
       return m;
     }
 
     /* ---- the screen ---- */
-    var ABOUT = [[t('Brokers'), [['visits', 'visit', t('Orientations and workshops'), t('Total, per team, per sales agent')], ['company', 'companies', t('One company'), t('Its whole history')], ['companies', 'companies', t('All companies'), t('Active, gone quiet, inactive, never asked')]]],
+    var ABOUT = [[t('Brokers'), [['visits', 'visit', t('Orientations and workshops'), t('Total, per team, per sales agent')], ['company', 'companies', t('One company'), t('Its whole history')], ['companies', 'companies', t('All companies'), t('Active, gone quiet, inactive, never asked')], ['lists', 'dl', t('Every list to download'), t('Effective, no meeting yet, new, movement, per team')]]],
       [t('Offers sent'), [['units', 'unit', t('Most requested units'), t('Units, types, floors, sizes')], ['plans', 'plans', t('Most requested payment plans'), t('Sent and signed')], ['search', 'search', t('Searches in Find a unit'), t('And those no unit fits')]]],
       [t('People'), [['team', 'people', t('Team activity'), t('Every director, team and sales agent')], ['agent', 'people', t('One team or one sales agent'), t('Everything recorded')]]],
       [t('Results'), [['sales', 'coin', t('Sales'), t('Reservations and contracts, by team and agent')], ['corr', 'history', t('All corrections'), t('Old value, new value, who and when')], ['inventory', 'dl', t('Inventory'), t('Available and on hold, by line and building')]]]];
@@ -327,6 +331,7 @@
     var PART = 60, lists = {}, lid = 0;
     function win(html, id) { return '<div class="win" tabindex="0"' + (id ? ' data-rpl="' + id + '"' : '') + '>' + html + '</div>'; }
     function block(x) {
+      if (x.html) return '<section class="card rp"><h2>' + esc(x.h) + '</h2>' + x.html + '</section>';
       var all = x.rows || x.ev, n = all.length, id = 'l' + (++lid), inner;
       if (x.ev) { lists[id] = { ev: x.ev, noCo: x.noCo, n: Math.min(n, PART) }; inner = n > 5 ? win(X.entry().days(x.ev.slice(0, PART), function (e) { return day(e.on_date); }, X.entry().line), id) : '<div class="adm-days">' + X.entry().days(x.ev, function (e) { return day(e.on_date); }, X.entry().line) + '</div>'; }
       else { lists[id] = { rows: x.rows, n: Math.min(n, PART) }; inner = n > 5 ? '<div class="rows win" tabindex="0" data-rpl="' + id + '">' + x.rows.slice(0, PART).map(rowH).join('') + '</div>' : '<div class="rows">' + x.rows.map(rowH).join('') + '</div>'; }
@@ -378,6 +383,7 @@
     function start(from, key, arg) { S.tab = from; S.stack = key ? [{ out: from, key: null, arg: '', per: 'month', y: root.scrollY }] : []; S.key = key || null; S.arg = arg || ''; S.per = key === 'company' ? 'all' : 'month'; S.lp = null; S.ls = null; X.go('reports'); }
     function pick(key) {
       if (key === 'inventory') return dlInv();
+      if (key === 'lists') return A._view('lists'), X.go('analysis');
       if (key === 'company') return X.entry().picker(t('Which company?'), A.listed().slice().sort(function (a, b) { return a.name.localeCompare(b.name); }).map(function (c) { return [c.id, c.name]; }), '', X.closeSheet, function (v) { X.closeSheet(); open('company', v); });
       if (key === 'agent') return X.entry().picker(t('Which team or sales agent?'), X.teams().map(function (tm) { return [tm.id, tl(tm), t('Team')]; }).concat(X.people().filter(function (p) { return p.role === 'sales'; }).sort(function (a, b) { return (b.active - a.active) || a.name.localeCompare(b.name); }).map(function (p) { return [p.id, p.name, p.active ? tl(X.team(p.team_id)) : t('Switched off')]; })), '', X.closeSheet, function (v) { X.closeSheet(); open('agent', v); });
       open(key);

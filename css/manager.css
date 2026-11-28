@@ -1194,3 +1194,15 @@ body.adm-page .row .val small { letter-spacing: 0; text-transform: none; font-si
 @media (min-width: 900px) { body.adm-page .scr > .adm-seg, body.adm-page .scr > .chips { grid-column: 1 / -1; } }
 body.adm-page .card.rp .row .nm { white-space: normal; }
 body.adm-page .card.rp .row .sub { overflow-wrap: anywhere; }
+
+/* ---- BUILD 220: the admin's Analysis is Team Pulse (js/manager.js on admin.html) ---- */
+.adm-scope { all: unset; box-sizing: border-box; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; padding: 8px 16px; border-radius: 16px; background: rgba(255,255,255,.065); box-shadow: inset 0 0 0 1px rgba(255,255,255,.1); color: var(--ink); }
+.adm-scope span { font-size: 15px; font-weight: 700; overflow-wrap: anywhere; min-width: 0; }
+.adm-scope i { flex: none; width: 8px; height: 8px; border: solid var(--acc); border-width: 0 2px 2px 0; transform: rotate(45deg) translateY(-2px); }
+.adm-scope:focus-visible { outline: 2px solid var(--acc); outline-offset: 3px; }
+.adm-dates { margin: 0; }
+.adm-page .sheet .adm-hist { margin-top: 0; }
+@media (min-width: 900px) {
+  .adm-page .scr > .adm-scope, .adm-page .scr > .adm-dates, .adm-page .scr > .stats { grid-column: 1 / -1; }
+}
+.adm-hl > .adm-k { margin: 0; }

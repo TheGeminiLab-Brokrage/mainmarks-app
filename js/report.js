@@ -530,7 +530,7 @@
     y += 14;
     if (rep.answer) { para(rep.answer, LW, 15, INK, 'medium', 20); y += 4; }
     /* its figures, two to a row */
-    var sum = (rep.summary || []).slice(0, 6);
+    var sum = (rep.summary || []).slice(0, rep.tilesMax || 6);
     if (sum.length) {
       y += 4;
       var tw = (LW - 14) / 2, th = 46;

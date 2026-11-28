@@ -179,7 +179,8 @@
   function an() {
     return AN0 || (AN0 = MM.adminAnalysis({ esc: esc, nm: nm, dayText: dayText, getAll: getAll, session: session, demo: !!BOOK, head: head, draw: function () { draw(); },
       people: function () { return people; }, teams: function () { return teams; }, companies: function () { return companies; },
-      person: person, team: team, teamLabel: teamLabel, initials: initials, bySeniority: bySeniority, showSheet: showSheet, toast: toast,
+      person: person, team: team, teamLabel: teamLabel, initials: initials, bySeniority: bySeniority, showSheet: showSheet, toast: toast, closeSheet: closeSheet, entry: function (id) { en().open(id); },
+      pulseSheet: function (html) { showSheet(html); $('sheet').dataset.tp = '1'; },
       tab: function () { return tab; }, go: function (k) { tab = k; find = ''; draw(); window.scrollTo(0, 0); } }));
   }
 
@@ -634,7 +635,7 @@
      windoe and that window is scroll able"): a list of more than five rows that is taller than a window by a good part
      (a window that scrolls by 17 px is a nuisance) scrolls in its own window; a list that is the
      page (the companies, the history, People filtered) has one tall window. The bottom edge fades while there is more. */
-  function windows(box) { [].forEach.call(box.querySelectorAll('.rows, .adm-mgrs'), function (r) { if (r.children.length > 5 && r.scrollHeight > 470 && !r.closest('.win') && !r.closest('.adm-pickbox') && !r.closest('.adm-reps')) { r.classList.add('win'); r.tabIndex = 0; } }); }
+  function windows(box) { [].forEach.call(box.querySelectorAll('.rows, .adm-mgrs, .who'), function (r) { if (r.children.length > 5 && r.scrollHeight > 470 && !r.closest('.win') && !r.closest('.adm-pickbox') && !r.closest('.adm-reps') && !r.classList.contains('inbox') && !r.closest('.deck')) { r.classList.add('win'); r.tabIndex = 0; } }); }
   function edges() { [].forEach.call(document.querySelectorAll('.win'), function (w) { w.classList.toggle('more', w.scrollHeight - w.clientHeight - w.scrollTop > 12); }); }
   document.addEventListener('scroll', function (e) { var w = e.target; if (w && w.classList && w.classList.contains('win')) w.classList.toggle('more', w.scrollHeight - w.clientHeight - w.scrollTop > 12); }, true);
   window.addEventListener('resize', edges);
@@ -645,7 +646,7 @@
     var keep = document.activeElement && document.activeElement.id === 'find';
     $('scr').innerHTML = tab === 'home' ? screenHome() : tab === 'analysis' ? an().screen() : tab === 'people' ? screenPeople() : tab === 'companies' ? (an().activity() ? an().companies() : screenCompanies()) : tab === 'history' ? en().screen() : tab === 'reports' ? rp().screen() : tab === 'plans' ? screenPlans() : screenMe();
     $('scr').insertAdjacentHTML('beforeend', FOOT);
-    windows($('scr')); listInit(); edges();
+    windows($('scr')); if (!an().engine()) listInit(); edges(); an().mounted();
     $('tab').innerHTML = TABS.map(function (x) {
       return '<button type="button" data-tab="' + x[0] + '"' + ((tab === 'history' ? 'home' : tab === 'reports' ? rp().tab() : tab) === x[0] ? ' aria-current="page"' : '') + '>' + svg(x[0]) + '<span>' + t(x[1]) + '</span></button>';
     }).join('');
@@ -662,7 +663,7 @@
 
   /* ---- sheets ---------------------------------------------------------- */
   function showSheet(html) {
-    FL = null;
+    FL = null; $('sheet').dataset.tp = '';
     if (!$('sheet').classList.contains('on')) opener = document.activeElement;
     $('sheet').innerHTML = '<span class="grab"></span><button class="x" id="closeSheet" type="button" aria-label="' + esc(t('Close')) + '">✕</button>' + html;
     $('sheet').scrollTop = 0;
@@ -672,7 +673,7 @@
     $('closeSheet').addEventListener('click', closeSheet);
   }
   function closeSheet() {
-    FL = null;
+    FL = null; an().shutGlass();
     $('sheet').classList.remove('on'); $('veil').classList.remove('on');
     /* build 209: a person opened from a team's pane of glass goes back to that pane */
     if (backTo) { var b = backTo; backTo = null; if (team(b)) { openTeamGlass(b); return; } }
@@ -1333,6 +1334,11 @@
     }
     else if (e.target.closest('#out')) { MM.auth.signOut(); location.replace('login.html'); }
   });
+  /* build 220: Team Pulse's own pieces on the admin's page (js/manager.js): the search of the companies, the weeks' bars */
+  document.addEventListener('input', function (e) { if (e.target.id === 'q' && an().engine()) an().find(e.target.value); });
+  ['mouseover', 'focusin'].forEach(function (k) { document.addEventListener(k, function (e) { var c = e.target.closest && e.target.closest('.chart [data-w]'); if (c) an().over(c); }); });
+  document.addEventListener('keydown', function (e) { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('[role="button"][data-e]')) { e.preventDefault(); e.target.click(); } });
+  window.addEventListener('resize', function () { an().fit(); });
   document.addEventListener('input', function (e) { if (e.target.id === 'find') { find = e.target.value; draw(); } });
   /* build 154: the new plan's name and example follow what she types */
   document.addEventListener('input', function (e) { if ($('pPrev') && $('sheet').contains(e.target)) { if ($('aErr')) $('aErr').hidden = true; planPreview(); } });

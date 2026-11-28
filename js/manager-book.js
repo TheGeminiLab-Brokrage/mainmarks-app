@@ -356,7 +356,24 @@
     /* build 198: above the managers. A director leads the teams the admin set him over; the CCO every
        team. Both read everything the store hands them (mm_can_see decides), and record nothing. */
     var above = me.role === 'director' || me.role === 'cco';
-    (got.teams || []).forEach(function (x) { if (lead && (me.role === 'cco' || x.manager_id === me.id || x.director_id === me.id)) { led[x.id] = x; leads++; } });
+    /* build 220: THE ADMIN READS THIS BOOK AS THE MANAGER OF THE TEAMS SHE CHOSE (got.scope: every team, one director's, or
+       one): the same sales agents, the same rows, the same rules, so her figures are the manager's own. She records
+       nothing here: her corrections are js/admin-entry.js. */
+    var adm = me.role === 'admin' && got.scope ? got.scope : null;
+    (got.teams || []).forEach(function (x) { if (lead && (adm ? (!adm.teams || adm.teams.indexOf(x.id) !== -1) : me.role === 'cco' || x.manager_id === me.id || x.director_id === me.id)) { led[x.id] = x; leads++; } });
+    if (adm) (function () {
+      var mgrs = {}; Object.keys(led).forEach(function (k) { if (led[k].manager_id) mgrs[led[k].manager_id] = 1; });
+      /* the rows of mm_can_see, for those teams: a row follows its person; a manager's own rows are his teams' */
+      var his = function (id) { var p = id && people[id]; return !!p && (!!led[p.team_id] || !!mgrs[id]); };
+      var last = {}, rows = [];
+      got.events.forEach(function (r) {
+        if (adm.teams && !his(r.person_id) && !his(r.person2_id)) return;
+        var d = fromIso(r.on_date), ago = d ? agoOf(d) : 0;
+        if (ago <= SPAN) { rows.push(r); return; }
+        if (r.kind === 'offer' && r.company_id && (last[r.company_id] === undefined || ago < last[r.company_id])) last[r.company_id] = ago;
+      });
+      got = Object.assign({}, got, { events: rows, before: last });
+    }());
     if (lead) {
       /* the people he leads: the sales agents of his teams; for a director and the CCO, their managers too */
       var agent = function (p) { return p.id !== me.id && !!p.team_id && (p.role === 'sales' || (above && p.role === 'sales_manager')); };
@@ -365,6 +382,8 @@
       own = team.length;
       team.push(card(me));
       team = team.concat(got.people.filter(function (p) { return agent(p) && !p.active && led[p.team_id]; }).sort(byName).map(gone));
+      /* build 220: for the admin a manager is listed after the sales agents, when a counted row carries their name */
+      if (adm) team = team.concat(got.people.filter(function (p) { return p.role === 'sales_manager' && p.active && Object.keys(led).some(function (k) { return led[k].manager_id === p.id; }); }).sort(byName).map(function (p) { var c = card(p); c.mgr = true; return c; }));
       mineN = team.length;
       team = team.concat(got.people.filter(function (p) { return agent(p) && p.active && !led[p.team_id]; }).sort(byName).map(card));
     } else {
@@ -383,7 +402,7 @@
     if (lead) {
       /* the page is his own. Who he reports to is the director the admin set on his team, when there is one. */
       var over = above ? null : Object.keys(led).map(function (k) { return led[k]; }).filter(function (x) { return x.director_id && x.director_id !== me.id && people[x.director_id]; })[0];
-      manager = { name: me.name, title: me.title || (me.role === 'cco' ? 'CCO' : me.role === 'director' ? 'Sales Director' : 'Sales Manager'), code: me.staff_code || '' };
+      manager = { name: me.name, title: adm ? 'Admin' : me.title || (me.role === 'cco' ? 'CCO' : me.role === 'director' ? 'Sales Director' : 'Sales Manager'), code: me.staff_code || '' };
       if (over) { manager.reportsTo = people[over.director_id].name; manager.reportsTitle = people[over.director_id].title || 'Sales Director'; }
       /* a director reports to the CCO */
       var cco = me.role === 'director' ? got.people.filter(function (p) { return p.role === 'cco' && p.active; })[0] : null;
@@ -471,7 +490,7 @@
          it to the sales agent it was for; from then the row carries that agent's name and still says who
          sent it (`ho`: sent by someone else, on his behalf). A sales agent only ever sees the second. */
       if (r.kind === 'offer' && r.created_by && r.created_by !== r.person_id) e.ho = true;
-      if (lead && r.kind === 'offer' && r.person_id === me.id) e.wait = true;
+      if (lead && r.kind === 'offer' && (adm ? (people[r.person_id] || {}).role === 'sales_manager' : r.person_id === me.id)) e.wait = true;
       /* build 136: who entered it and when, for the sheet an entry opens to. Only where someone leads:
          a sales agent's own page does not name who entered a row, and his list of names stays as it was. */
       if (lead) { e.by = place(r.created_by); var made = r.created_at ? cairo(r.created_at) : null; if (made) e.at = made; }
@@ -497,6 +516,11 @@
       me: at[me.id], mates: mates, own: own, mine: mineN, leads: lead ? leads : undefined,
       /* build 198: the CCO is handed every team; his page says so instead of "your team only" */
       everyTeam: me.role === 'cco',
+      /* build 220: for the admin: the store's own number of a company, and the last request older than the twelve weeks */
+      keyOf: function (i) { return ids[i]; }, atOf: function (id) { return cAt[id]; }, personKey: function (i) { return team[i] ? team[i].id : null; },
+      manyTeams: !!adm && !(adm.teams && adm.teams.length === 1),
+      teamOf: function (i) { var p = team[i] && people[team[i].id], k; if (!p) return null; if (p.team_id) return p.team_id; k = (got.teams || []).filter(function (x) { return x.manager_id === p.id; })[0]; return k ? k.id : null; },
+      before: function (i) { var b = got.before && got.before[ids[i]]; return b === undefined ? null : b; },
       manager: manager, team: team, companies: companies, products: PRODUCTS, why: WHY,
       events: function () { return events.concat(follow); },
       dateOf: dateOf, agoOf: agoOf, iso: iso, fromIso: fromIso,
@@ -512,7 +536,7 @@
       recorded: function () { return 0; },
       /* build 198: a director and the CCO record nothing and cancel nothing (the store refuses them:
          mm_record, mm_cancel); the page offers no plus where `add` is missing */
-      add: above ? undefined : function (r) {
+      add: above || adm ? undefined : function (r) {
         var u = r.u ? byCode[String(r.u).toUpperCase()] : null;
         var body = {
           p_kind: r.k, p_company: ids[r.c] || null, p_date: iso(r.date),
@@ -562,7 +586,7 @@
       /* a reservation is cancelled by the manager of the team, never by a sales agent. It is kept and
          marked; the cancellation is its own row, with its own date and reason. */
       cancel: function (id, date, why) {
-        if (!lead || above) return Promise.reject(new Error('MM_NOT_ALLOWED'));
+        if (!lead || above || adm) return Promise.reject(new Error('MM_NOT_ALLOWED'));
         return rpc('mm_cancel', { p_reservation: id, p_date: iso(date), p_why: why }).then(function (saved) {
           var e = row(saved);
           if (!e) throw new Error('MM_FAILED');
@@ -575,7 +599,7 @@
          team, never a contract; the store decides, keeps the whole entry with the reason in the history,
          and refuses with a code the page has the words for. Only where someone leads. */
       /* a director corrects for his teams (his word, 2026-10-10); the CCO reads only (the store: mm_remove) */
-      removeWhy: !lead || me.role === 'cco' ? undefined : function (id, reason) {
+      removeWhy: !lead || adm || me.role === 'cco' ? undefined : function (id, reason) {
         var e = events.filter(function (x) { return x.id === id; })[0];
         if (!e) return Promise.reject(new Error('MM_NO_SUCH_ENTRY'));
         return rpc('mm_remove', { p_id: id, p_reason: reason }).then(function () {
@@ -664,5 +688,6 @@
     return MM.inventory.load(P.inventory).then(build);
   }
 
-  MM.managerBook = { load: load };
+  /* build 220: the admin's page has read the rows already; `got` as loadStore makes it, with scope and demo */
+  MM.managerBook = { load: load, _store: buildStore, forAdmin: function (got, session) { var B = buildStore({ all: [], units: [] }, got, session); B.demo = !!got.demo; return B; } };
 }(typeof window !== 'undefined' ? window : globalThis));

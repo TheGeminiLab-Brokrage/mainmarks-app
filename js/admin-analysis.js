@@ -21,14 +21,25 @@
    Companies › Activity: the four groups across every team; a company opens
    with its whole history, newest first.
 
-   THE RULES ARE TEAM PULSE'S (js/manager.js), so her figures and a
-   manager's never disagree:
+   BUILD 220 (Muhanad, 29 Nov 2026: "would it be exactly how it is in the
+   manager view"). The note that stood here said the rules were Team
+   Pulse's. They were not: active, gone quiet and inactive were counted
+   from the chosen dates, Team Pulse counts them from today. Now the tab IS
+   Team Pulse: js/manager.js draws the cards, the lists, the sheets and the
+   reports from the book of the teams she chose (every team, one director's,
+   one team), and this file gives it the rows and the page:
+     Overview   Team Pulse's Home, with the sales on top and every director
+     Team       Team Pulse's Team (no target is shown to her)
+     Downloads  Team Pulse's files
+   and Companies > Activity is Team Pulse's Companies.
+   What stays here: the directors, a team's pane, and the files the Reports
+   page asks for (their states by the same rule, states()).
      special request = an offer to a company; broadcast = an offer to none
-     active    = a special request in the dates
-     gone quiet = none in them, one in the days just before (as many days, at least 14)
-     inactive  = asked before that, not since
-     never     = no special request up to the last day
+     active    = asked in the last 14 days; gone quiet = in the last 28;
+     inactive  = before that; never = no request
      sales     = contracts signed in the dates; a split contract is half each
+     an offer still in a manager's name waits for its sales agent: it counts
+     on the company, in no team figure (build 140)
    It reads mm_events as the History does (the store lets the admin read
    every row), and on the demo link admin-demo.js answers the same question.
    ------------------------------------------------------------------ */
@@ -39,13 +50,12 @@
   MM.adminAnalysis = function (X) {
     var t = MM.t, esc = X.esc, nm = X.nm, AR = MM.isArabic;
     var ev = null, busy = false, failed = false;
-    var lastP = null, lastV = null, period = 'month', cview = 'manage', cstate = 'active', dirPick = null, paneTeam = null, opener = null;
-    var PERIODS = [['today', t('Today'), 0], ['week', t('7 days'), 6], ['month', t('30 days'), 29], ['all', t('All time'), null]];
+    var lastV = null, lastW = null, scope = 'all', view = 'overview', PU = null, KEEP = {}, keepNext = false, cview = 'manage', dirPick = null, paneTeam = null, opener = null;
 
     /* ---- the rows ---- */
     function load() {
       busy = true;
-      return X.getAll('/rest/v1/mm_events?select=id,kind,company_id,person_id,team_id,person2_id,team2_id,on_date,at_min,unit_code,offer_key,channel,value,product,ended,why,area,plan,plan_down,plan_years,corrected&order=on_date.asc,id.asc')
+      return X.getAll('/rest/v1/mm_events?select=*&order=id.asc')
         .then(function (rows) { ev = rows.slice().sort(function (a, b) { return a.on_date < b.on_date ? -1 : a.on_date > b.on_date ? 1 : 0; }); busy = false; failed = false; }, function () { busy = false; failed = true; });
     }
     function ready(then) {
@@ -61,9 +71,7 @@
     var OV = null;                        /* build 218: the Reports page's own dates, while one of these reports is made for it */
     function range() {
       if (OV) return OV;
-      var p = PERIODS.filter(function (x) { return x[0] === period; })[0], to = back(0);
-      if (p[2] === null) return { from: ev && ev.length ? ev[0].on_date : to, to: to, all: true };
-      return { from: back(p[2]), to: to };
+      return PU ? PU.days() : { from: back(29), to: back(0) };
     }
     function before(r) { var n = span(r.from, r.to); return { from: shift(r.from, -n), to: shift(r.from, -1) }; }
     /* in a file: Arabic has a word between the two dates (the PDF lays "2026 - 29" out as one left-to-right run) */
@@ -75,9 +83,11 @@
     function kindOf(e) { return e.kind === 'offer' ? (e.company_id ? 'special' : 'broadcast') : e.kind; }
     function blank() { return { special: 0, broadcast: 0, orientation: 0, workshop: 0, meeting: 0, reservation: 0, contract: 0, cancel: 0, value: 0 }; }
     /* who: a person id (his half of a split), a team id (its half), or nothing (the whole company) */
-    function tally(list, who, tid) {
+    /* whole: every row (a company's own figures), the offers that still wait in a manager's name too */
+    function tally(list, who, tid, whole) {
       var o = blank();
       list.forEach(function (e) {
+        if (!whole && waits(e)) return;
         var mine = who ? (e.person_id === who || e.person2_id === who) : tid ? (e.team_id === tid || e.team2_id === tid) : true;
         if (!mine) return;
         o[kindOf(e)]++;
@@ -88,30 +98,36 @@
       });
       return o;
     }
+    function waits(e) { if (e.kind !== 'offer') return false; var p = X.person(e.person_id); return !!p && p.role === 'sales_manager'; }
     function listed() { return X.companies().filter(function (c) { return c.active && !c.pending && !c.merged_into; }); }
-    /* each listed company: its special requests, the last one, its state in the dates */
-    function states(r) {
-      var backN = Math.max(span(r.from, r.to), 14), qFrom = shift(r.from, -backN), by = {};
+    /* every company of Team Pulse's list: those on the list, and one switched off that a row of the twelve weeks stands on */
+    function pool() {
+      var used = {}, from = back(83);
+      ev.forEach(function (e) { if (e.company_id && e.on_date >= from) used[e.company_id] = 1; });
+      return X.companies().filter(function (c) { return !c.merged_into && (c.active || used[c.id]); });
+    }
+    /* each company: its requests in the dates and altogether, the last one, its state ON A DAY (today, unless told): Team
+       Pulse's rule, stateAt() in js/manager.js */
+    function states(r, at) {
+      var by = {}; at = at || back(0);
       ev.forEach(function (e) {
-        if (e.kind !== 'offer' || !e.company_id || e.on_date > r.to) return;
-        var b = by[e.company_id] || (by[e.company_id] = { n: 0, inR: 0, quiet: 0, last: '', agents: {} });
+        if (e.kind !== 'offer' || !e.company_id || e.on_date > at) return;
+        var b = by[e.company_id] || (by[e.company_id] = { n: 0, inR: 0, last: '', agents: {} });
         b.n++; if (e.on_date > b.last) b.last = e.on_date;
-        if (e.on_date >= r.from) { b.inR++; b.agents[e.person_id] = 1; }
-        else if (e.on_date >= qFrom) b.quiet++;
+        if (inR(e, r)) { b.inR++; b.agents[e.person_id] = 1; }
       });
       var out = { active: [], quiet: [], inactive: [], never: [] };
-      listed().forEach(function (c) {
-        var b = by[c.id], s = !b ? 'never' : b.inR ? 'active' : b.quiet ? 'quiet' : 'inactive';
-        out[s].push({ c: c, b: b || { n: 0, inR: 0, last: '', agents: {} } });
+      pool().forEach(function (c) {
+        var b = by[c.id], age = b ? span(b.last, at) - 1 : 0, st = !b ? 'never' : age < 14 ? 'active' : age < 28 ? 'quiet' : 'inactive';
+        out[st].push({ c: c, b: b || { n: 0, inR: 0, last: '', agents: {} } });
       });
-      out.active.sort(function (a, b) { return b.b.inR - a.b.inR || a.c.name.localeCompare(b.c.name); });
+      out.active.sort(function (a, b) { return b.b.inR - a.b.inR || b.b.n - a.b.n || a.c.name.localeCompare(b.c.name); });
       ['quiet', 'inactive'].forEach(function (k) { out[k].sort(function (a, b) { return a.b.last < b.b.last ? 1 : a.b.last > b.b.last ? -1 : 0; }); });
       out.never.sort(function (a, b) { return a.c.name.localeCompare(b.c.name); });
       return out;
     }
     var STATE = { active: t('Active'), quiet: t('Gone quiet'), inactive: t('Inactive'), never: t('Never asked') };
-    var SDOT = { active: '#2FBF8F', quiet: '#F2C037', inactive: '#7C8794', never: 'rgba(255,255,255,.3)' };
-    var STATE_NOTE = { active: t('Asked for an offer in these dates.'), quiet: t('Was asking, then nothing for at least two weeks before these dates.'), inactive: t('Asked once, long ago, and not since.'), never: t('Has never asked for an offer.') };
+    var STATE_NOTE = { active: t('Asked for an offer in the last two weeks.'), quiet: t('Was asking, then nothing for two weeks. The early warning.'), inactive: t('No request for a month.'), never: t('Has not asked for an offer yet.') };
 
     /* the people of the company's sales side */
     var SELLS = { sales: 1, sales_manager: 1 };
@@ -131,23 +147,72 @@
     /* one and many, in both languages (the Arabic keys carry the number after the word) */
     /* the keys, for the Arabic check: t('{n} meetings') t('{n} reservations') t('{n} requests') */
     /* t('{n} sales agents') t('{n} sent nothing') */
-    var MANY = { meeting: [t('1 meeting'), '{n} meetings'], reservation: [t('1 reservation'), '{n} reservations'], request: [t('1 request'), '{n} requests'], agent: [t('1 sales agent'), '{n} sales agents'], idle: [t('1 sent nothing'), '{n} sent nothing'] };
+    var MANY = { meeting: [t('1 meeting'), '{n} meetings'], reservation: [t('1 reservation'), '{n} reservations'], request: [t('1 request'), '{n} requests'], agent: [t('1 sales agent'), '{n} sales agents'], idle: [t('1 sent nothing'), '{n} sent nothing'], orientation: [t('1 orientation'), '{n} orientations'], workshop: [t('1 workshop'), '{n} workshops'] };
     function many(n, w) { return n === 1 ? MANY[w][0] : t(MANY[w][1], { n: n }); }
     function egp(v) { return t('EGP {n}', { n: short(v) }); }
     function versus(now, was, money) {
-      if (period === 'all') return '';
+      if (was === null || was === undefined) return '';
       var d = now - was;
       if (!d) return '<p class="adm-vs">' + t('The same as the time before') + '</p>';
       var n = money ? egp(Math.abs(d)) : Math.abs(d);
       return '<p class="adm-vs ' + (d > 0 ? 'up' : 'down') + '">' + (d > 0 ? '▲ ' : '▼ ') + t(d > 0 ? '{n} more than the time before' : '{n} less than the time before', { n: n }) + '</p>';
     }
 
-    /* ---- the date switch (My activity's) ---- */
-    function dateSwitch() {
-      var at = PERIODS.map(function (p) { return p[0]; }).indexOf(period), was = lastP === null ? at : lastP; lastP = at;
-      return '<div class="seg186 adm-seg" role="group" aria-label="' + esc(t('Dates')) + '"><span class="pill186" style="--a:' + was + ';--b:' + at + '"></span>' + PERIODS.map(function (p) {
-        return '<button type="button" data-an-p="' + p[0] + '" aria-pressed="' + (period === p[0]) + '">' + p[1] + '</button>';
-      }).join('') + '</div>';
+    /* ---- BUILD 220, TEAM PULSE'S OWN ENGINE (js/manager.js, data-view="admin") ---- */
+    function scopeTeams() {
+      var k = scope.split(':');
+      return k[0] === 'team' ? [k[1]] : k[0] === 'dir' ? teamsOf(k[1]).map(function (x) { return x.id; }) : null;
+    }
+    function scopeLabel() {
+      var k = scope.split(':'), d;
+      if (k[0] === 'team') return X.teamLabel(X.team(k[1]));
+      if (k[0] === 'dir') { d = X.person(k[1]); return d ? t('{name}’s teams', { name: d.name }) : t('No director yet'); }
+      return t('Every team');
+    }
+    function pulse() {
+      if (PU) return PU;
+      var book = MM.managerBook.forAdmin({ people: X.people(), teams: X.teams(), companies: X.companies(), events: ev, scope: { teams: scopeTeams() }, demo: X.demo }, X.session);
+      PU = MM.pulse(book, {
+        keep: KEEP, label: scopeLabel, toast: X.toast, make: make, sheet: X.pulseSheet, shut: X.closeSheet, entry: function (id) { X.entry(id); }, history: historyOf,
+        draw: function (keep) { var y = root.scrollY; keepNext = keep; X.draw(); keepNext = false; root.scrollTo(0, keep ? y : 0); },
+        go: function (k) { if (k === 'companies') { cview = 'activity'; X.go('companies'); } else { view = k === 'team' ? 'team' : 'overview'; X.go('analysis'); } }
+      });
+      return PU;
+    }
+    /* is Team Pulse's own drawing on the screen now */
+    function engine() { return !!PU && !!ev && (X.tab() === 'analysis' || (X.tab() === 'companies' && cview === 'activity')); }
+    function mounted() { if (engine()) PU.mounted(keepNext); }
+    function owns(e) {
+      var T = e.target, sh;
+      if (!PU || !T.closest) return false;
+      if (T.closest('#glass, .cal190')) return true;
+      if ((sh = T.closest('#sheet'))) return sh.dataset.tp === '1';
+      return !!T.closest('#scr') && (engine() || !!T.closest('.chart'));
+    }
+    /* a company's whole history, under its sheet: every entry opens to its correction */
+    function historyOf(id) {
+      var mine = ev.filter(function (e) { return e.company_id === id; }).slice().sort(function (a, b) { return a.on_date < b.on_date ? 1 : a.on_date > b.on_date ? -1 : (b.at_min || 0) - (a.at_min || 0); });
+      return '<p class="sec">' + t('The whole history, newest first') + ' · ' + mine.length + '</p>' + (mine.length ? '<div class="rows an adm-hist">' + mine.map(function (e) {
+        var p = X.person(e.person_id), tm = X.team(e.team_id), bits = [X.dayText(e.on_date), p ? p.name : '', tm ? X.teamLabel(tm) : ''];
+        if (e.unit_code) bits.push(e.unit_code);
+        return '<button class="row" type="button" data-ent="' + esc(e.id) + '"><span class="nm">' + esc(KIND[kindOf(e)] || e.kind) + '</span><span class="sub">' + esc(bits.filter(Boolean).join(' · ')) + '</span><span class="val code">' + (e.value && e.kind !== 'offer' ? esc(egp(e.value)) : '') + '</span></button>';
+      }).join('') + '</div>' : '<p class="note">' + t('Nothing recorded with this company yet.') + '</p>');
+    }
+    function scopeBtn() { return '<button class="adm-scope" type="button" data-an-scope="1"><span>' + esc(scopeLabel()) + '</span><i aria-hidden="true"></i></button>'; }
+    function pickScope() {
+      var row = function (k, name, sub) { return '<button class="row" type="button" data-an-set="' + esc(k) + '" aria-pressed="' + (scope === k) + '"><span class="nm">' + nm(name) + (scope === k ? ' <b class="adm-tag">' + t('Shown now') + '</b>' : '') + '</span>' + (sub ? '<span class="sub">' + sub + '</span>' : '') + '</button>'; };
+      var count = function (tm) { return many(members(tm).filter(function (p) { return p.active && p.role === 'sales'; }).length, 'agent'); };
+      var group = function (id, name) {
+        var tms = teamsOf(id); if (!tms.length) return '';
+        return '<p class="sec">' + nm(name) + '</p><div class="rows an">' + (id !== 'free' && tms.length > 1 ? row('dir:' + id, t('{name}’s teams', { name: name }), t('{n} teams', { n: tms.length })) : '') + tms.map(function (tm) { return row('team:' + tm.id, X.teamLabel(tm), count(tm)); }).join('') + '</div>';
+      };
+      X.showSheet('<div><h3>' + t('Whose activity?') + '</h3><p class="role">' + t('What is chosen here is what every figure, list and file shows.') + '</p></div><div class="form"><div class="rows an">' + row('all', t('Every team'), '') + '</div>' +
+        directors().map(function (d) { return group(d.id, d.name); }).join('') + group('free', t('No director yet')) + '</div>');
+    }
+    function setScope(k) { scope = k; PU = null; X.closeSheet(); X.draw(); root.scrollTo(0, 0); }
+    function views() {
+      var V = [['overview', t('Overview')], ['team', t('Team')], ['lists', t('Downloads')]], at = V.map(function (x) { return x[0]; }).indexOf(view), was = lastW === null ? at : lastW; lastW = at;
+      return '<div class="seg186 adm-seg" role="group" aria-label="' + esc(t('Analysis')) + '" style="grid-template-columns:repeat(3,1fr);--n:3"><span class="pill186" style="--n:3;--a:' + was + ';--b:' + at + '"></span>' + V.map(function (x) { return '<button type="button" data-an-view="' + x[0] + '" aria-pressed="' + (view === x[0]) + '">' + x[1] + '</button>'; }).join('') + '</div>';
     }
     function waitBox() {
       if (failed) return '<section class="card"><p class="note bad">' + t('The figures could not be read. Check the connection and open the tab again.') + '</p><button class="btn ghost" type="button" data-an-retry="1">' + t('Try again') + '</button></section>';
@@ -159,32 +224,15 @@
 
     /* ==== THE ANALYSIS TAB ==== */
     function screen() {
-      if (!ev) { ready(X.draw); return X.head(t('Analysis')) + dateSwitch() + waitBox(); }
-      var r = range(), b = before(r), now = ev.filter(function (e) { return inR(e, r); }), was = ev.filter(function (e) { return inR(e, b); });
-      var n = tally(now), w = tally(was), st = states(r), all = listed().length, sw = states(b);
-      var idle = sellers().filter(function (p) { return p.active && p.team_id && !tally(now, p.id).special && !tally(now, p.id).broadcast; });
-      var html = X.head(t('Analysis'), t('Showing {dates} · every team', { dates: '<b>' + rangeText(r) + '</b>' })) + dateSwitch() +
-        /* 1. the headline: sales */
-        '<section class="adm-top adm-hl"><p class="adm-k">' + t('Sales') + '</p><p class="adm-big"><small>' + (AR ? 'جنيه' : 'EGP') + '</small> ' + short(n.value) + '</p>' + versus(n.value, w.value, true) +
+      if (!ev) { ready(X.draw); return X.head(t('Analysis')) + waitBox(); }
+      var P = pulse(), q = P.sum(), n = q.now, r = range(), html;
+      html = X.head(t('Analysis'), t('Showing {dates} · {who}', { dates: '<b>' + P.range() + '</b>', who: nm(scopeLabel()) })) + scopeBtn() + views() + P.dates();
+      if (view === 'team') return html + P.team();
+      if (view === 'lists') return html + P.lists() + reportsCard();
+      return html +
+        '<section class="adm-top adm-hl"><p class="adm-k">' + t('Sales') + '</p><p class="adm-big"><small>' + (AR ? 'جنيه' : 'EGP') + '</small> ' + short(n.value) + '</p>' + versus(n.value, q.was ? q.was.value : null, true) +
         '<div class="adm-stats">' + stat(n.contract, t('Contracts')) + stat(n.reservation, t('Reservations')) + stat(n.cancel, t('Cancelled')) + '</div></section>' +
-        /* 2. the companies */
-        '<section class="adm-top"><p class="adm-k">' + t('Brokerage companies') + '</p><p class="adm-big">' + st.active.length + ' <small>' + t('of {n} active', { n: all }) + '</small></p>' + versus(st.active.length, sw.active.length) +
-        '<div class="adm-bar" aria-hidden="true">' + ['active', 'quiet', 'inactive', 'never'].map(function (k) { return st[k].length ? '<i style="flex:' + st[k].length + ';background:' + SDOT[k] + '"></i>' : ''; }).join('') + '</div>' +
-        '<div class="adm-groups">' + ['active', 'quiet', 'inactive', 'never'].map(function (k) {
-          return '<button type="button" class="adm-grp" data-an-state="' + k + '"><i style="background:' + SDOT[k] + '"></i><span>' + STATE[k] + '</span><b>' + st[k].length + '</b></button>';
-        }).join('') + '</div></section>' +
-        /* 3. the activity */
-        '<section class="card"><h2>' + t('Activity') + '</h2><div class="adm-stats four">' + stat(n.special, t('Special requests')) + stat(n.broadcast, t('Broadcasts')) + stat(n.orientation + n.workshop, t('Orientations and workshops')) + stat(n.meeting, t('Meetings')) + '</div></section>' +
-        /* 4. needs her */
-        (st.quiet.length || idle.length ? '<section class="card"><h2>' + t('Needs a look') + '</h2><div class="rows an">' +
-          (st.quiet.length ? '<button class="row" type="button" data-an-state="quiet"><span class="nm">' + t('Gone quiet companies') + '</span><span class="sub">' + esc(st.quiet.slice(0, 3).map(function (x) { return x.c.name; }).join(' · ')) + '</span><span class="val">' + st.quiet.length + '</span></button>' : '') +
-          (idle.length ? '<div class="row flat"><span class="nm">' + t('Sales agents with nothing sent') + '</span><span class="sub">' + esc(idle.slice(0, 6).map(function (p) { return p.name; }).join(' · ')) + (idle.length > 6 ? ' ' + t('and {n} more', { n: idle.length - 6 }) : '') + '</span><span class="val">' + idle.length + '</span></div>' : '') +
-          '</div></section>' : '') +
-        /* 5. every director, his teams */
-        directorsBlock(now) +
-        /* 6. the reports */
-        reportsCard();
-      return html;
+        P.home() + (scope === 'all' ? directorsBlock(ev.filter(function (e) { return inR(e, r); })) : '') + reportsCard();
     }
     function directorsBlock(now) {
       var dirs = directors(), free = teamsOf('free');
@@ -198,7 +246,7 @@
       var tms = teamsOf(dirPick);
       var cards = tms.map(function (tm) {
         var n = tally(now, null, tm.id), mg = X.person(tm.manager_id), ppl = members(tm).filter(function (p) { return p.active; });
-        var quiet = ppl.filter(function (p) { var x = tally(now, p.id); return !x.special && !x.broadcast; }).length;
+        var quiet = ppl.filter(function (p) { if (p.role !== 'sales') return false; var x = tally(now, p.id); return !x.special && !x.broadcast; }).length;
         /* build 214: a row of one list; the badge says what it counts (it was a bare number with a hover title) */
         return '<button class="adm-mgr" type="button" data-an-team="' + esc(tm.id) + '">' +
           '<span class="adm-av">' + esc(X.initials(mg ? mg.name : tm.name)) + '</span><span class="adm-mgr-nm">' + nm(X.teamLabel(tm)) + '</span>' +
@@ -217,9 +265,9 @@
       var r = range(), now = ev.filter(function (e) { return inR(e, r); }), n = tally(now, null, id), d = X.person(tm.director_id);
       var rows = members(tm).map(function (p) {
         var x = tally(now, p.id);
-        var bits = [many(x.meeting, 'meeting'), many(x.reservation, 'reservation')];
+        var bits = [many(x.orientation, 'orientation'), many(x.workshop, 'workshop'), many(x.meeting, 'meeting'), many(x.reservation, 'reservation')].filter(function (w, i) { return [x.orientation, x.workshop, x.meeting, x.reservation][i]; });
         if (x.contract) bits.push(egp(x.value));
-        return '<div class="row flat' + (p.active ? '' : ' gone') + '"><span class="nm">' + nm(p.name) + (p.role === 'sales_manager' ? ' <b class="adm-tag">' + t('Manager') + '</b>' : '') + '</span><span class="sub">' + bits.join(' · ') + '</span><span class="val">' + x.special + '<small>' + t('requests') + '</small></span></div>';
+        return '<div class="row flat' + (p.active ? '' : ' gone') + '"><span class="nm">' + nm(p.name) + (p.role === 'sales_manager' ? ' <b class="adm-tag">' + t('Manager') + '</b>' : '') + '</span><span class="sub">' + (bits.join(' · ') || t('No visit, no meeting')) + '</span><span class="val">' + x.special + '<small>' + t('requests') + '</small></span></div>';
       }).join('');
       var w = document.getElementById('aw');
       if (!w) { w = document.createElement('div'); w.id = 'aw'; w.setAttribute('role', 'dialog'); w.setAttribute('aria-modal', 'true'); document.body.appendChild(w); }
@@ -227,8 +275,9 @@
       paneTeam = id;
       w.innerHTML = '<div class="adm-win"><button class="adm-wx" type="button" data-an-x="1" aria-label="' + esc(t('Close')) + '">✕</button>' +
         '<p class="eyebrow">' + (d ? nm(d.name) + ' · ' : '') + rangeText(r) + '</p><h3>' + nm(X.teamLabel(tm)) + '</h3>' +
-        '<div class="adm-stats small">' + stat(short(n.value), t('EGP sales')) + stat(n.special, t('Special requests')) + stat(n.meeting, t('Meetings')) + '</div>' +
+        '<div class="adm-stats small">' + stat(short(n.value), t('EGP sales')) + stat(n.special, t('Special requests')) + stat(n.broadcast, t('Broadcasts')) + stat(n.orientation, t('Orientations')) + stat(n.workshop, t('Workshops')) + stat(n.meeting, t('Meetings')) + '</div>' +
         '<div class="rows an">' + rows + '</div>' +
+        '<button class="btn" type="button" data-an-set="team:' + esc(id) + '">' + t('Open this team’s analysis') + '</button>' +
         '<button class="btn ghost" type="button" data-an-rep="team:' + esc(id) + '" data-an-as="pdf">' + t('This team’s report (PDF)') + '</button></div>';
       document.documentElement.classList.add('is-locked');
       if (rows.length > 5) { var rw = w.querySelector('.rows'); if (rw) { rw.classList.add('win'); rw.tabIndex = 0; } }
@@ -249,32 +298,11 @@
     }
     function companies() {
       if (!ev) { ready(X.draw); return X.head(t('Companies')) + companiesSwitch() + waitBox(); }
-      var r = range(), st = states(r), list = st[cstate], CAPN = 300;
-      return X.head(t('Companies'), t('Showing {dates} · every team', { dates: '<b>' + rangeText(r) + '</b>' })) + companiesSwitch() + dateSwitch() +
-        '<div class="adm-groups wide">' + ['active', 'quiet', 'inactive', 'never'].map(function (k) {
-          return '<button type="button" class="adm-grp" data-an-state="' + k + '" aria-pressed="' + (cstate === k) + '"><i style="background:' + SDOT[k] + '"></i><span>' + STATE[k] + '</span><b>' + st[k].length + '</b></button>';
-        }).join('') + '</div>' +
-        '<section class="card"><h2>' + STATE[cstate] + ' <em>' + list.length + '</em></h2><p class="note">' + STATE_NOTE[cstate] + '</p><div class="rows an' + (list.length > 5 ? ' win tall" tabindex="0' : '') + '">' +
-        (list.length ? list.slice(0, CAPN).map(function (x) {
-          var sub = cstate === 'never' ? t('No request yet') : cstate === 'active' ? many(Object.keys(x.b.agents).length, 'agent') : t('Last request {date}', { date: X.dayText(x.b.last) });
-          return '<button class="row" type="button" data-an-co="' + esc(x.c.id) + '"><span class="nm">' + nm(x.c.name) + '</span><span class="sub">' + sub + '</span><span class="val">' + (cstate === 'active' ? x.b.inR : x.b.n) + '<small>' + t('requests') + '</small></span></button>';
-        }).join('') + (list.length > CAPN ? '<p class="note">' + t('{n} more. The Companies report holds them all.', { n: list.length - CAPN }) + '</p>' : '') : '<p class="note">' + t('No company in this group.') + '</p>') +
-        '</div></section>';
+      var P = pulse();
+      return X.head(t('Companies'), t('Showing {dates} · {who}', { dates: '<b>' + P.range() + '</b>', who: nm(scopeLabel()) })) + companiesSwitch() + scopeBtn() + P.dates() + P.companies();
     }
     var KIND = { special: t('Special request'), broadcast: t('Broadcast'), orientation: t('Orientation'), workshop: t('Workshop'), meeting: t('Meeting'), reservation: t('Reservation'), contract: t('Contract'), cancel: t('Cancelled reservation') };
-    function openCompany(id) {
-      var c = X.companies().filter(function (x) { return x.id === id; })[0]; if (!c) return;
-      var mine = ev.filter(function (e) { return e.company_id === id; }).slice().reverse(), n = tally(mine);
-      var who = {}; mine.forEach(function (e) { who[e.person_id] = 1; });
-      X.showSheet('<div><h3>' + nm(c.name) + '</h3><p class="role">' + t('The whole history, newest first') + '</p></div><div class="form"><button class="btn" type="button" data-rp-from="company:' + esc(c.id) + '">' + t('Make its report') + '</button>' +
-        '<div class="adm-stats">' + stat(n.special, t('Special requests')) + stat(n.meeting + n.orientation + n.workshop, t('Meetings and orientations')) + stat(short(n.value), t('EGP sales')) + '</div>' +
-        '<p class="note">' + t('Sales agents who worked with this company: {n}', { n: Object.keys(who).length }) + '</p>' +
-        '<div class="rows an adm-hist">' + (mine.length ? mine.map(function (e) {
-          var p = X.person(e.person_id), tm = X.team(e.team_id), bits = [X.dayText(e.on_date), p ? p.name : '', tm ? X.teamLabel(tm) : ''];
-          if (e.unit_code) bits.push(e.unit_code);
-          return '<button class="row" type="button" data-ent="' + esc(e.id) + '"><span class="nm">' + esc(KIND[kindOf(e)] || e.kind) + '</span><span class="sub">' + esc(bits.filter(Boolean).join(' · ')) + '</span><span class="val code">' + (e.value && e.kind !== 'offer' ? esc(egp(e.value)) : '') + '</span></button>';
-        }).join('') : '<p class="note">' + t('Nothing recorded with this company yet.') + '</p>') + '</div></div>');
-    }
+    function openCompany(id) { pulse().company(id); }
 
     /* ==== THE REPORTS (js/report.js, Team Pulse's own pages) ==== */
     var PAL = { green: '#1E9E78', yellow: '#E0A800', slate: '#7C8794', light: '#CFC8C0', orange: '#F7951E', black: '#0C0907', red: '#C4472F' };
@@ -289,7 +317,7 @@
         subtitle: t('Every team · {dates}', { dates: fileRange(r) }),
         by: t('Prepared by {name}, {title} · {date}', { name: me.name, title: t('Admin'), date: X.dayText(back(0)) }),
         demo: X.demo ? t('DEMO FIGURES. The activity in this file is invented for the demonstration.') : '', rtl: AR,
-        answer: answer, summary: tiles, sections: sections,
+        answer: answer, summary: tiles, tilesMax: 10, sections: sections,
         meta: [[t('Dates'), fileRange(r)], [t('Made on'), made, 'datetime'], [t('Prepared by'), me.name], [t('What it covers'), t('Every team')]],
         labels: { summary: t('In these dates'), summarySheet: t('Summary'), analysis: t('What it shows'), demoFoot: t('DEMO FIGURES'), page: t('Page {n} of {m}'), continued: t('continued'), none: t('Nothing in these dates.'),
           where: t('Where it is in the app'), how: t('How it is counted'), sentence: t('In one sentence'), contents: t('In this report'), andMore: t('{n} more inside') },
@@ -298,27 +326,36 @@
       return rep;
     }
     function agentCols() {
-      return [{ h: t('Sales agent'), w: 24 }, { h: t('Team'), w: 22 }, { h: t('Special requests'), w: 11, type: 'int' }, { h: t('Broadcasts'), w: 10, type: 'int' }, { h: t('Orientations'), w: 10, type: 'int' },
+      return [{ h: t('Sales agent'), w: 24 }, { h: t('Team'), w: 22 }, { h: t('Special requests'), w: 11, type: 'int' }, { h: t('Broadcasts'), w: 10, type: 'int' }, { h: t('Orientations'), w: 10, type: 'int' }, { h: t('Workshops'), w: 10, type: 'int' },
         { h: t('Meetings'), w: 9, type: 'int' }, { h: t('Reservations'), w: 10, type: 'int' }, { h: t('Contracts'), w: 9, type: 'int' }, { h: t('Sales, EGP'), w: 16, type: 'money' }];
     }
-    function tilesOf(n) { return [[t('Sales, EGP'), n.value, 'money'], [t('Contracts'), n.contract], [t('Reservations'), n.reservation], [t('Special requests'), n.special], [t('Broadcasts'), n.broadcast], [t('Meetings'), n.meeting]]; }
+    /* build 220: ten columns do not fit an upright page: two tables there, one in the Excel (as Team Pulse's peopleTables) */
+    function inTwo(tb, a, b) {
+      var part = function (name, at) { return cap({ pdfOnly: true, title: name, cols: at.map(function (i) { return tb.cols[i]; }), rows: tb.rows.map(function (r) { return at.map(function (i) { return r[i]; }); }) }); };
+      tb.excelOnly = true;
+      return [part(a, [0, 1, 2, 3, 4, 5]), part(b, [0, 6, 7, 8, 9]), tb];
+    }
+    function tilesOf(n) { return [[t('Sales, EGP'), n.value, 'money'], [t('Contracts'), n.contract], [t('Reservations'), n.reservation], [t('Special requests'), n.special], [t('Broadcasts'), n.broadcast], [t('Orientations'), n.orientation], [t('Workshops'), n.workshop], [t('Meetings'), n.meeting]]; }
     function describe(key) {
       var r = range(), now = ev.filter(function (e) { return inR(e, r); }), n = tally(now), at = key.indexOf(':'), kind = at === -1 ? key : key.slice(0, at), arg = at === -1 ? '' : key.slice(at + 1);
       var tms = X.teams(), people = sellers().filter(function (p) { return p.team_id && (p.active || tally(now, p.id).special); });
       if (kind === 'team') {
         if (arg) { tms = tms.filter(function (x) { return x.id === arg; }); people = people.filter(function (p) { return p.team_id === arg; }); n = tally(now, null, arg); }
         var dirs = {}; tms.forEach(function (tm) { var k = dirOfT(tm); dirs[k] = (dirs[k] || 0) + tally(now, null, tm.id).value; });
-        var teamRows = tms.map(function (tm) { var x = tally(now, null, tm.id); return [X.teamLabel(tm), dirOfT(tm), x.special, x.broadcast, x.orientation + x.workshop, x.meeting, x.reservation, x.contract, x.value]; });
-        var agentRows = people.map(function (p) { var x = tally(now, p.id); return [p.name, teamOfP(p), x.special, x.broadcast, x.orientation + x.workshop, x.meeting, x.reservation, x.contract, x.value]; })
-          .sort(function (a, b) { return b[8] - a[8] || b[2] - a[2]; });
-        var idle = agentRows.filter(function (x) { return !x[2] && !x[3]; }).map(function (x) { return x[0]; });
+        var teamRows = tms.map(function (tm) { var x = tally(now, null, tm.id); return [X.teamLabel(tm), dirOfT(tm), x.special, x.broadcast, x.orientation, x.workshop, x.meeting, x.reservation, x.contract, x.value]; });
+        var agentRows = people.map(function (p) { var x = tally(now, p.id); return [p.name, teamOfP(p), x.special, x.broadcast, x.orientation, x.workshop, x.meeting, x.reservation, x.contract, x.value]; })
+          .sort(function (a, b) { return b[9] - a[9] || b[2] - a[2]; });
+        /* a manager is not a sales agent: never among those who sent nothing, and listed only with a row of their own */
+        var lead = {}; people.forEach(function (p) { if (p.role === 'sales_manager') lead[p.name] = 1; });
+        agentRows = agentRows.filter(function (x) { return !lead[x[0]] || x.slice(2).some(Number); });
+        var idle = agentRows.filter(function (x) { return !lead[x[0]] && !x[2] && !x[3]; }).map(function (x) { return x[0]; });
         var title = arg ? X.teamLabel(tms[0]) : t('Team activity');
         var secs = [];
         if (!arg) secs.push({ kicker: t('Directors'), title: t('Sales by director'), text: [t('Contracts signed in the dates. A split contract counts half for each side.')], notes: [], charts: [{ type: 'hbar', title: t('Sales, EGP'), rows: Object.keys(dirs).map(function (k) { return [k, dirs[k], '', PAL.orange]; }) }], tables: [] });
         secs.push({ kicker: t('Teams'), title: t('Every team'), text: [t('Special requests are offers sent to a company; broadcasts go to no company in particular.')], notes: [],
           charts: [{ type: 'stacked', title: t('Offers sent, by team'), series: [{ name: t('Special requests'), color: PAL.black }, { name: t('Broadcasts'), color: PAL.light, ink: '#141210' }], rows: tms.map(function (tm) { var x = tally(now, null, tm.id); return [X.teamLabel(tm), [x.special, x.broadcast]]; }) }],
-          tables: [cap({ title: t('Teams'), cols: [{ h: t('Team'), w: 24 }, { h: t('Director'), w: 22 }].concat(agentCols().slice(2)), rows: teamRows })] });
-        secs.push({ kicker: t('Sales agents'), title: t('Every sales agent'), text: [t('Ranked by sales, then by special requests.')], notes: idle.length ? [t('Nothing sent in these dates: {names}.', { names: idle.join(', ') })] : [], charts: [], tables: [cap({ title: t('Sales agents'), cols: agentCols(), rows: agentRows })] });
+          tables: inTwo({ title: t('Teams'), cols: [{ h: t('Team'), w: 24 }, { h: t('Director'), w: 22 }].concat(agentCols().slice(2)), rows: teamRows }, t('Activity, by team'), t('Results, by team')) });
+        secs.push({ kicker: t('Sales agents'), title: t('Every sales agent'), text: [t('Ranked by sales, then by special requests.')], notes: idle.length ? [t('Nothing sent in these dates: {names}.', { names: idle.join(', ') })] : [], charts: [], tables: inTwo({ title: t('Sales agents'), cols: agentCols(), rows: agentRows }, t('Activity, by sales agent'), t('Results, by sales agent')) });
         return base(title, t('Team activity'), r, tilesOf(n), secs, t('{a} special requests and {b} contracts in these dates.', { a: n.special, b: n.contract }));
       }
       if (kind === 'companies') {
@@ -328,8 +365,8 @@
           return { kicker: t('Companies'), title: STATE[k] + ' · ' + st[k].length, text: [STATE_NOTE[k]], notes: [], charts: [], tables: [cap({ title: STATE[k], cols: cols, rows: st[k].map(row) })] };
         });
         secsC[0].charts = [{ type: 'donut', title: t('Every listed company'), centre: t('companies'), rows: ['active', 'quiet', 'inactive', 'never'].map(function (k) { return [STATE[k], st[k].length, { active: PAL.green, quiet: PAL.yellow, inactive: PAL.slate, never: PAL.light }[k]]; }) }];
-        return base(t('Brokerage companies'), t('Companies'), r, [[t('Listed companies'), listed().length]].concat(['active', 'quiet', 'inactive', 'never'].map(function (k) { return [STATE[k], st[k].length]; })), secsC,
-          t('{a} of {b} companies asked for an offer in these dates.', { a: st.active.length, b: listed().length }));
+        return base(t('Brokerage companies'), t('Companies'), r, [[t('Listed companies'), pool().length]].concat(['active', 'quiet', 'inactive', 'never'].map(function (k) { return [STATE[k], st[k].length]; })), secsC,
+          t('{a} of {b} companies asked for an offer in the last two weeks.', { a: st.active.length, b: pool().length }));
       }
       if (kind === 'sales') {
         var deals = now.filter(function (e) { return e.kind === 'reservation' || e.kind === 'contract' || e.kind === 'cancel'; }).slice().reverse();
@@ -402,7 +439,7 @@
       if (as === 'pdf') X.toast(t('Preparing the PDF…'));
       Promise.resolve(made).then(function (rep) {
         if (!rep) return done();
-        var file = 'Main Marks - Admin - ' + String(rep.title).replace(/[\\\/:*?"<>|]/g, ' ').trim() + ' - ' + (r.from + (r.from === r.to ? '' : ' to ' + r.to)) + (X.demo ? ' - DEMO.' : '.');
+        var file = 'Main Marks - Admin - ' + String(rep.title).replace(new RegExp('[' + String.fromCharCode(0x2066) + '-' + String.fromCharCode(0x2069) + ']', 'g'), '').replace(/[\\\/:*?"<>|]/g, ' ').trim() + ' - ' + (r.from + (r.from === r.to ? '' : ' to ' + r.to)) + (X.demo ? ' - DEMO.' : '.');
         if (as === 'xlsx') {
           if (!save(new Blob([MM.xlsx.workbook(rep)], { type: MM.xlsx.type }), file + 'xlsx')) X.toast(t('Downloaded as Excel: {name}', { name: rep.title }));
           return done();
@@ -418,14 +455,17 @@
     /* ---- taps ---- */
     function click(e) {
       var h = function (a) { return e.target.closest('[' + a + ']'); }, x;
+      if (!h('data-ent') && !h('data-rp-from') && !e.target.closest('#closeSheet') && !e.target.closest('#aw') && owns(e) && PU.click(e)) return true;
+      if ((x = h('data-an-set'))) { closeTeam(); view = 'overview'; setScope(x.dataset.anSet); return true; }
+      if (h('data-an-scope')) { pickScope(); return true; }
+      if ((x = h('data-an-view'))) { view = x.dataset.anView; X.draw(); root.scrollTo(0, 0); return true; }
       if (paneTeam) {
         if (h('data-an-x') || e.target.id === 'aw') { closeTeam(); return true; }
         if ((x = h('data-an-rep'))) { download(x.dataset.anRep, x.dataset.anAs, x); return true; }
         if (e.target.closest('#aw')) return true;
       }
-      if ((x = h('data-an-p'))) { period = x.dataset.anP; X.draw(); return true; }
       if ((x = h('data-an-cv'))) { cview = x.dataset.anCv; X.draw(); return true; }
-      if ((x = h('data-an-state'))) { cstate = x.dataset.anState; if (X.tab() !== 'companies') { cview = 'activity'; X.go('companies'); } else X.draw(); return true; }
+      if ((x = h('data-an-state'))) { pulse().filter(x.dataset.anState); cview = 'activity'; X.go('companies'); return true; }
       if ((x = h('data-an-dir'))) { dirPick = x.dataset.anDir; X.draw(); return true; }
       if ((x = h('data-an-team'))) { openTeam(x.dataset.anTeam); return true; }
       if ((x = h('data-an-co'))) { openCompany(x.dataset.anCo); return true; }
@@ -437,26 +477,26 @@
     /* ==== HOME (build 214): this month at a glance, whatever dates the Analysis tab shows ==== */
     function glance() {
       if (!ev) { ready(X.draw); return waitBox(); }
-      var keep = period; period = 'month';
-      var r = range(), b = before(r), n = tally(ev.filter(function (e) { return inR(e, r); })), w = tally(ev.filter(function (e) { return inR(e, b); })), st = states(r), sw = states(b), all = listed().length;
+      var r = { from: back(29), to: back(0) }, b = before(r), n = tally(ev.filter(function (e) { return inR(e, r); })), w = tally(ev.filter(function (e) { return inR(e, b); })), st = states(r), sw = states(b, b.to), all = pool().length;
       var html = '<section class="adm-top adm-hl adm-glance"><p class="adm-k">' + t('The last 30 days') + '</p>' +
         '<div class="adm-two"><div><p class="adm-big"><small>' + (AR ? 'جنيه' : 'EGP') + '</small> ' + short(n.value) + '</p><p class="adm-cap">' + t('Sales') + '</p>' + versus(n.value, w.value, true) + '</div>' +
         '<div><p class="adm-big">' + st.active.length + ' <small>' + t('of {n}', { n: all }) + '</small></p><p class="adm-cap">' + t('Active companies') + '</p>' + versus(st.active.length, sw.active.length) + '</div></div>' +
         '<button class="also adm-link" type="button" data-go-tab="analysis">' + t('Open Analysis') + '</button></section>';
-      period = keep;
       return html;
     }
 
     return {
-      screen: screen, glance: glance, companies: companies, cswitch: companiesSwitch, activity: function () { return cview === 'activity'; }, click: click, closePane: closeTeam,
-      refresh: function () { ev = null; failed = false; },
+      screen: screen, glance: glance, companies: companies, cswitch: companiesSwitch, activity: function () { return cview === 'activity'; }, click: click, closePane: function () { return PU && PU.esc() ? true : closeTeam(); },
+      refresh: function () { ev = null; PU = null; failed = false; },
+      mounted: mounted, engine: engine, over: function (c) { if (PU) PU.over(c); }, find: function (q) { if (PU) PU.find(q); }, fit: function () { if (engine()) PU.fit(); }, shutGlass: function () { if (PU) PU.shutGlass(); },
+      parts: function (id) { return pulse().parts(id); }, bars: function (id) { return pulse().bars(id); }, pool: pool,
       /* build 218: for js/admin-reports.js */
       events: function () { return ev; }, read: function () { return ev ? Promise.resolve() : load().then(function () { if (!ev) throw new Error('store'); }); }, inR: inR, before: before, span: span, shift: shift, back: back, rangeText: rangeText, fileRange: fileRange, tally: tally, states: states, listed: listed,
       STATE: STATE, KIND: KIND, kindOf: kindOf, short: short, PAL: PAL, base: base, cap: cap, make: make,
       describe: function (r, k) { OV = { from: r.from, to: r.to }; try { return describe(k); } finally { OV = null; } },
       inventory: function (as, btn) { make(inventoryReport(), as, btn, { from: back(0), to: back(0) }); },
       /* for checks */
-      _describe: function (k) { return ev ? describe(k) : null; }, _states: function () { return ev ? states(range()) : null; }, _set: function (p) { period = p; }
+      _describe: function (k) { return ev ? describe(k) : null; }, _states: function () { return ev ? states(range()) : null; }, _pulse: function () { return pulse(); }, _scope: setScope, _view: function (v) { view = v; X.draw(); }
     };
   };
 }(window));
