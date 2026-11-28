@@ -749,7 +749,7 @@
   }
   /* build 217: WHAT THE ADMIN CORRECTED, in words, for the "Corrected" mark (the sales agent, the manager) and the admin's
      history: one string a change, "Company: A → B". The store keeps { f, a, b } (mm_edit_diff). */
-  function corrected(list) {
+  function corrected(list, split) {
     var t = MM.t, ar = MM.isArabic, arrow = ar ? ' ← ' : ' → ';
     var KIND = { offer: t('Special request'), broadcast: t('Broadcast'), orientation: t('Orientation'), workshop: t('Workshop'), meeting: t('Meeting'), reservation: t('Reservation'), contract: t('Contract'), cancel: t('Cancelled reservation') };
     var NAME = { kind: t('What'), company: t('Company'), person: t('Sales agent'), person2: t('Second name'), date: t('Date'), time: t('Time'), units: t('Units, plans'), unit: t('Unit'), plan: t('Payment plan'), price: t('Price'), online: t('Where'), channel: t('Sent as'), why: t('Reason') };
@@ -766,6 +766,7 @@
       if (f === 'why') return t(v);
       return String(v);
     };
+    if (split) return (list || []).filter(function (c) { return c.f !== 'added'; }).map(function (c) { return [NAME[c.f] || c.f, word(c.f, c.a), word(c.f, c.b)]; });
     return (list || []).map(function (c) { return c.f === 'added' ? t('Added by the admin') : (NAME[c.f] || c.f) + (ar ? ': ' : ': ') + word(c.f, c.a) + arrow + word(c.f, c.b); });
   }
   MM.corrected = corrected;

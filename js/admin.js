@@ -128,7 +128,17 @@
   function en() {
     return EN0 || (EN0 = MM.adminEntry({ $: $, esc: esc, nm: nm, dayText: dayText, whenAt: whenAt, partAt: partAt, head: function (h, s) { return head(h, s); }, call: MM.auth.call, rpc: rpc, why: why,
       people: function () { return people; }, companies: function () { return companies; }, person: person, team: team, teamLabel: teamLabel, showSheet: showSheet, closeSheet: closeSheet, toast: toast, edges: edges,
-      sheetNote: function (m) { var n = document.querySelector('#sheet .note'); if (n) n.textContent = m; }, refresh: function () { an().refresh(); if (tab !== 'history') draw(); } }));
+      sheetNote: function (m) { var n = document.querySelector('#sheet .note'); if (n) n.textContent = m; }, refresh: function () { an().refresh(); rp().changed(); if (tab !== 'history') { var y = window.scrollY; draw(); window.scrollTo(0, y); } } }));
+  }
+  /* build 218: the Reports page (js/admin-reports.js) */
+  var RP0 = null;
+  function rp() {
+    return RP0 || (RP0 = MM.adminReports({ $: $, esc: esc, nm: nm, an: an, entry: en, svg: svg, dayText: dayText, whenAt: whenAt, partAt: partAt, getAll: getAll, head: function (h, s, b) { return head(h, s, b); },
+      cairoDay: function (stamp) { var p = {}; try { new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Cairo', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date(stamp)).forEach(function (x) { p[x.type] = x.value; }); } catch (e) { return String(stamp).slice(0, 10); } return p.year + '-' + p.month + '-' + p.day; },
+      people: function () { return people; }, companies: function () { return companies; }, teams: function () { return teams; }, person: person, team: team, teamLabel: teamLabel,
+      served: function (id) { var n = (circle[id] || []).map(person).filter(Boolean).map(function (p) { return p.name; }); return n.length ? n.join(AR ? '، ' : ', ') : t('Everyone'); },
+      unitsRead: function () { return en().unitsRead(); }, showSheet: showSheet, closeSheet: closeSheet, tab: function () { return tab; }, redraw: function () { if (tab === 'reports') { var y = window.scrollY; draw(); window.scrollTo(0, y); } },
+      go: function (k) { tab = k; find = ''; draw(); window.scrollTo(0, 0); } }));
   }
   function getAll(path) {
     var out = [];
@@ -195,10 +205,10 @@
 
   /* build 214: the line "Name · Admin" is gone (her initials say who she is); the + sits at the top beside them
      instead of floating over the page, and History and Account have a way back to Home */
-  function head(h, sub) {
+  function head(h, sub, bk) {
     var add = tab === 'people' ? t('Add a person') : tab === 'plans' && PB ? t('Add a payment plan') : tab === 'companies' && !an().activity() ? t('Add a company') : tab === 'history' ? t('Add a missing entry') : '';
     var back = tab === 'history' || tab === 'me';
-    return '<div class="hd my adm-hd">' + (back ? '<button class="adm-back" type="button" data-go-tab="home">' + (AR ? '› ' : '‹ ') + t('Home') + '</button>' : '') + '<h1>' + h + '</h1><div class="adm-acts">' +
+    return '<div class="hd my adm-hd">' + (bk || '') + (back ? '<button class="adm-back" type="button" data-go-tab="home">' + (AR ? '› ' : '‹ ') + t('Home') + '</button>' : '') + '<h1>' + h + '</h1><div class="adm-acts">' +
       (add ? '<button class="adm-act plus" type="button" id="topAdd" aria-label="' + esc(add) + '">' + svg('plus') + '</button>' : '') +
       (tab === 'me' ? '' : '<button class="adm-act me" type="button" id="toMe" aria-label="' + esc(t('Account')) + '">' + esc(initials(session.name)) + '</button>') +
       '</div></div>' + (sub ? '<p class="showing">' + sub + '</p>' : '');
@@ -617,7 +627,7 @@
         : '<p class="adm-big adm-clear">' + t('All clear') + '</p><p class="note">' + t('Nothing is waiting for your decision.') + '</p>') + '</section>' +
       an().glance() +
       '<section class="card adm-quickcard"><h2>' + t('Quick actions') + '</h2><div class="adm-quick">' +
-        qa('person', 'people', t('Add a person')) + qa('company', 'companies', t('Add a company')) + qa('history', 'fix', t('Correct an entry')) + qa('entry', 'plus', t('Add a missing entry')) +
+        qa('reports', 'analysis', t('Make a report')) + qa('person', 'people', t('Add a person')) + qa('company', 'companies', t('Add a company')) + qa('history', 'fix', t('Correct an entry')) + qa('entry', 'plus', t('Add a missing entry')) +
         (MM.invExport && MM.invExport.projects().length ? qa('inventory', 'dl', t('Download the inventory')) : '') + '</div></section>';
   }
   /* build 217 (Muhanad, 28 Nov 2026: "any list is should not go to the whole page like the payment plan it should be in a
@@ -633,11 +643,11 @@
   var FOOT = '<footer class="adm-foot mm-foot"><div class="mm-sig"><img src="img/mainmarks-name-colon.svg" alt="Main Marks"><span class="mm-tag"><span>Bespoke</span><span>Experiences</span></span></div></footer>';
   function draw() {
     var keep = document.activeElement && document.activeElement.id === 'find';
-    $('scr').innerHTML = tab === 'home' ? screenHome() : tab === 'analysis' ? an().screen() : tab === 'people' ? screenPeople() : tab === 'companies' ? (an().activity() ? an().companies() : screenCompanies()) : tab === 'history' ? en().screen() : tab === 'plans' ? screenPlans() : screenMe();
+    $('scr').innerHTML = tab === 'home' ? screenHome() : tab === 'analysis' ? an().screen() : tab === 'people' ? screenPeople() : tab === 'companies' ? (an().activity() ? an().companies() : screenCompanies()) : tab === 'history' ? en().screen() : tab === 'reports' ? rp().screen() : tab === 'plans' ? screenPlans() : screenMe();
     $('scr').insertAdjacentHTML('beforeend', FOOT);
     windows($('scr')); listInit(); edges();
     $('tab').innerHTML = TABS.map(function (x) {
-      return '<button type="button" data-tab="' + x[0] + '"' + ((tab === 'history' ? 'home' : tab) === x[0] ? ' aria-current="page"' : '') + '>' + svg(x[0]) + '<span>' + t(x[1]) + '</span></button>';
+      return '<button type="button" data-tab="' + x[0] + '"' + ((tab === 'history' ? 'home' : tab === 'reports' ? rp().tab() : tab) === x[0] ? ' aria-current="page"' : '') + '>' + svg(x[0]) + '<span>' + t(x[1]) + '</span></button>';
     }).join('');
     $('tab').className = 'tab ' + ['', '', 'two', 'three', 'four', 'five', 'six'][TABS.length];
     $('tab').hidden = false;
@@ -817,6 +827,7 @@
       '<p class="note bad" id="aErr" hidden></p>' +
       /* build 154, his pick: the undo of that block (the demo until the database step) */
       (p.wrong_names >= 3 ? '<button class="btn" type="button" id="aUnblock">' + t('Let {name} send new company names again', { name: esc(p.name) }) + '</button><p class="note">' + t('The count of wrong spellings goes back to 0. Everything already sent stays as it is.') + '</p>' : '') +
+      (p.role === 'sales' ? '<button class="btn ghost" type="button" data-rp-from="agent:' + esc(p.id) + '">' + t('Make a report') + '</button>' : '') +
       '<button class="btn ghost" type="button" id="aEdit">' + t('Change the name, title, role or team') + '</button>' +
       '<button class="btn ghost" type="button" id="aReset">' + t('Reset the password') + '</button>' +
       (self ? '' : '<button class="btn' + (p.active ? ' ghost adm-danger' : '') + '" type="button" id="aOnOff">' + (p.active ? t('Switch this account off') : t('Switch this account on again')) + '</button>') +
@@ -979,6 +990,7 @@
       (c ? '' : '<p class="sec">' + t('Who serves it') + '</p><div class="chips" id="aWho"><button class="chip" type="button" data-who="all" aria-pressed="true">' + t('Everyone') + '</button><button class="chip" type="button" data-who="some" aria-pressed="false">' + t('Only some sales agents') + '</button></div><div id="aSome" hidden>' + agentPicker([]) + '</div>') +
       '<p class="note bad" id="aErr" hidden></p><button class="btn" type="button" id="aSave">' + (c ? t('Save the name') : t('Add the company')) + '</button>' +
       (c ? '<p class="sec">' + t('Who serves it') + '</p><div class="facts"><div><span>' + t('Given to') + '</span><b>' + servedText(c.id) + '</b></div></div><button class="btn ghost" type="button" id="aWhoGo">' + t('Choose who serves it') + '</button>' +
+        '<button class="btn ghost" type="button" data-rp-from="company:' + esc(c.id) + '">' + t('Make its report') + '</button>' +
         '<p class="sec">' + t('At this company') + '</p><div id="aPort"><p class="note">' + t('Reading…') + '</p></div>' : '') +
       (c ? '<button class="btn ghost' + (c.active ? ' adm-danger' : '') + '" type="button" id="aOnOff">' + (c.active ? t('Switch this company off') : t('Switch this company on again')) + '</button>' : '') + '</div>');
     if (c) { portfolio(c); $('aWhoGo').addEventListener('click', function () { openServe(c); }); }
@@ -1252,6 +1264,8 @@
     /* build 211: the analysis answers its own taps */
     if (an().click(e)) return;
     if (en().click(e)) return;
+    if (e.target.closest('[data-rp-start]')) { rp().start(tab); return; }
+    if (rp().click(e)) return;
     var hit = function (a) { return e.target.closest('[' + a + ']'); };
     var p = hit('data-p'), c = hit('data-c'), f = hit('data-f'), tb = e.target.closest('#tab [data-tab]'), l = hit('data-lang'), tm = hit('data-team');
     /* build 209: the team's pane of glass. A tap outside the pane or on ✕ closes it; a person or "Change the
@@ -1282,6 +1296,7 @@
       else if (q === 'company') openNewCompany();
       else if (q === 'history') { tab = 'history'; en().opened(); draw(); window.scrollTo(0, 0); }
       else if (q === 'entry') en().add();
+      else if (q === 'reports') rp().start('home');
       else if (q === 'inventory') {
         var qb = hit('data-qa'); if (qb.disabled) return;
         qb.disabled = true; toast(t('Preparing the inventory…'));
@@ -1308,7 +1323,7 @@
     else if (e.target.closest('#pTerms')) openTerms();
     else if (e.target.closest('#cLoad')) openLoad();
     else if (e.target.closest('#cOne')) openCompany(null);
-    else if (e.target.closest('#aPractice')) { BOOK.reset(); if (PB) PB.reset(); en().reset(); an().refresh(); again(t('The practice data is back as it was.')); }
+    else if (e.target.closest('#aPractice')) { BOOK.reset(); if (PB) PB.reset(); en().reset(); an().refresh(); rp().changed(); again(t('The practice data is back as it was.')); }
     else if (e.target.closest('#pReset')) { PB.reset(); draw(); toast(t('The original plans are back.')); }
     else if (e.target.closest('#fab')) { if (tab === 'companies') openCompany(null); else if (tab === 'plans') openNewPlan(null); else openAddPerson(); }
     else if (e.target.closest('#invDl')) {

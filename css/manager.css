@@ -1168,3 +1168,29 @@ html[dir="rtl"] .adm-foot .mm-sig { direction: ltr; }
 html[dir="rtl"] .adm-foot .mm-tag { text-align: left; }
 html[lang="ar"] .adm-foot .mm-tag span { letter-spacing: .06em !important; }
 @media (min-width: 1100px) { body.adm-page .win { max-height: 460px; } body.adm-page .adm-quick > .adm-qa:last-child:nth-child(odd) { grid-column: auto; min-height: 96px; } }
+
+/* ==== BUILD 218 (Muhanad, 28 Nov 2026): THE REPORTS ====
+   One page, one choice; a report opens on the screen with its dates on top, PDF and Excel under its headline. */
+.adm-page .pill186 { width: calc((100% - 6px) / var(--n, 4)); }
+.adm-page .adm-seg.two .pill186 { width: calc((100% - 6px) / 2); }
+.row.ico { grid-template-columns: 40px minmax(0, 1fr); column-gap: 12px; }
+.row.ico .ic { grid-row: 1 / span 2; width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: rgba(255,255,255,.08); }
+.row.ico .ic svg { width: 21px; height: 21px; color: var(--ink); }
+.row.ico .nm, .row.ico .sub { grid-column: 2; }
+.rep-big { display: grid; gap: 4px; }
+.rep-big b { font-size: 30px; line-height: 1.14; font-weight: 800; letter-spacing: -.015em; overflow-wrap: anywhere; }
+.rep-big span { font-size: 15px; color: var(--mut); line-height: 1.4; }
+.rep-acts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.adm-page .adm-stats.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.adm-page .adm-stats.two > div { background: rgba(255,255,255,.065); }
+.adm-page .adm-stats.two > div:nth-child(4n+2), .adm-page .adm-stats.two > div:nth-child(4n+3) { background: rgba(255,255,255,.035); }
+.adm-page .adm-stats b { overflow-wrap: anywhere; }
+.adm-page .row .bar { grid-column: 1 / -1; height: 4px; border-radius: 2px; background: rgba(255,255,255,.08); overflow: hidden; display: flex; margin-top: 4px; }
+.adm-page .row .bar i { display: block; height: 100%; background: rgba(255,255,255,.5); }
+.adm-page .row .bar i.g { background: var(--good); }
+.pillg.g { color: var(--good); background: rgba(47,191,143,.13); }
+body.adm-page .rows > .row:not(:has(.sub)) .nm { grid-row: 1 / span 2; align-self: center; }
+body.adm-page .row .val small { letter-spacing: 0; text-transform: none; font-size: 12px; }
+@media (min-width: 900px) { body.adm-page .scr > .adm-seg, body.adm-page .scr > .chips { grid-column: 1 / -1; } }
+body.adm-page .card.rp .row .nm { white-space: normal; }
+body.adm-page .card.rp .row .sub { overflow-wrap: anywhere; }

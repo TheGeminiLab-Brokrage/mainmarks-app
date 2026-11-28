@@ -60,7 +60,7 @@
     }
     var units = [];
     function unit(c) { for (var i = 0; i < units.length; i++) if (units[i].c === c) return units[i]; return null; }
-    function unitLine(x) { return [t(x.p), x.u.floor ? MM.tx.floorShort(MM.inventory.floorId(x.u.floor), x.u.floor) : '', x.u.area ? t('{n} m²', { n: x.u.area }) : ''].filter(Boolean).join(' · '); }
+    function unitLine(x) { return [t(x.p), x.u.floor ? (MM.inventory.floorId(x.u.floor) === 'street' ? t('Street level') : MM.tx.floorShort(MM.inventory.floorId(x.u.floor), x.u.floor)) : '', x.u.area ? t('{n} m²', { n: x.u.area }) : ''].filter(Boolean).join(' · '); }
 
     /* ==== THE HISTORY ==== */
     var H = { rows: [], more: true, busy: false, failed: false, filter: 'all', find: '', seq: 0, started: false };
@@ -434,6 +434,6 @@
       H.find = ev.target.value; clearTimeout(typing);
       typing = setTimeout(function () { if (AUD[H.filter]) return fill(); load(true).then(function () { fill(); }); fill(); }, 250);
     });
-    return { screen: screen, click: click, open: open, add: add, opened: function () { load(true).then(function () { fill(); }); }, reset: function () { H.started = false; H.rows = []; H.find = ''; H.filter = 'all'; }, line: line, days: days };
+    return { picker: picker, unitsRead: unitsRead, screen: screen, click: click, open: open, add: add, opened: function () { load(true).then(function () { fill(); }); }, reset: function () { H.started = false; H.rows = []; H.find = ''; H.filter = 'all'; }, line: line, days: days };
   };
 }(window));

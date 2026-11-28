@@ -39,13 +39,13 @@
   MM.adminAnalysis = function (X) {
     var t = MM.t, esc = X.esc, nm = X.nm, AR = MM.isArabic;
     var ev = null, busy = false, failed = false;
-    var lastP = null, lastV = null, lastF = null, repAs = 'pdf', period = 'month', cview = 'manage', cstate = 'active', dirPick = null, paneTeam = null, opener = null;
+    var lastP = null, lastV = null, period = 'month', cview = 'manage', cstate = 'active', dirPick = null, paneTeam = null, opener = null;
     var PERIODS = [['today', t('Today'), 0], ['week', t('7 days'), 6], ['month', t('30 days'), 29], ['all', t('All time'), null]];
 
     /* ---- the rows ---- */
     function load() {
       busy = true;
-      return X.getAll('/rest/v1/mm_events?select=id,kind,company_id,person_id,team_id,person2_id,team2_id,on_date,unit_code,value,product,ended,why,area,plan&order=on_date.asc,id.asc')
+      return X.getAll('/rest/v1/mm_events?select=id,kind,company_id,person_id,team_id,person2_id,team2_id,on_date,at_min,unit_code,offer_key,channel,value,product,ended,why,area,plan,plan_down,plan_years,corrected&order=on_date.asc,id.asc')
         .then(function (rows) { ev = rows.slice().sort(function (a, b) { return a.on_date < b.on_date ? -1 : a.on_date > b.on_date ? 1 : 0; }); busy = false; failed = false; }, function () { busy = false; failed = true; });
     }
     function ready(then) {
@@ -58,12 +58,16 @@
     function back(n) { var d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() - n); return iso(d); }
     function shift(s, n) { var d = new Date(s + 'T12:00:00'); d.setDate(d.getDate() + n); return iso(d); }
     function span(a, b) { return Math.round((new Date(b + 'T12:00:00') - new Date(a + 'T12:00:00')) / 864e5) + 1; }
+    var OV = null;                        /* build 218: the Reports page's own dates, while one of these reports is made for it */
     function range() {
+      if (OV) return OV;
       var p = PERIODS.filter(function (x) { return x[0] === period; })[0], to = back(0);
       if (p[2] === null) return { from: ev && ev.length ? ev[0].on_date : to, to: to, all: true };
       return { from: back(p[2]), to: to };
     }
     function before(r) { var n = span(r.from, r.to); return { from: shift(r.from, -n), to: shift(r.from, -1) }; }
+    /* in a file: Arabic has a word between the two dates (the PDF lays "2026 - 29" out as one left-to-right run) */
+    function fileRange(r) { return r.from === r.to ? X.dayText(r.to) : X.dayText(r.from) + (AR ? ' إلى ' : ' – ') + X.dayText(r.to); }
     function inR(e, r) { return e.on_date >= r.from && e.on_date <= r.to; }
     function rangeText(r) { return r.from === r.to ? X.dayText(r.to) : X.dayText(r.from) + ' – ' + X.dayText(r.to); }
 
@@ -203,19 +207,8 @@
       }).join('');
       return '<p class="adm-k adm-k-pad">' + t('By director') + '</p>' + tabs + '<div class="adm-dpane"><p class="adm-k adm-k-pad">' + t('Teams') + '</p><div class="adm-mgrs">' + (cards || '<p class="note">' + t('No team yet.') + '</p>') + '</div></div>';
     }
-    function formatSwitch() {
-      var at = repAs === 'xlsx' ? 1 : 0, was = lastF === null ? at : lastF; lastF = at;
-      return '<div class="seg186 adm-seg two" role="group" aria-label="' + esc(t('Format')) + '"><span class="pill186" style="--a:' + was + ';--b:' + at + '"></span><button type="button" data-an-fmt="pdf" aria-pressed="' + (repAs === 'pdf') + '">PDF</button><button type="button" data-an-fmt="xlsx" aria-pressed="' + (repAs === 'xlsx') + '">Excel</button></div>';
-    }
-    var DL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>';
     function reportsCard() {
-      var R = [['team', t('Team activity'), t('Every director, team and sales agent')], ['companies', t('Companies'), t('Active, gone quiet, inactive, never asked')],
-        ['sales', t('Sales'), t('Reservations and contracts, by team and agent')], ['inventory', t('Inventory'), t('Available and on hold, by line and building')]];
-      /* build 214: choose PDF or Excel once; one button a report (eight small buttons were 36 px) */
-      return '<section class="card" id="anReports"><h2>' + t('Reports') + '</h2><p class="note">' + t('For the dates chosen above.') + '</p>' + formatSwitch() + '<div class="rows an adm-reps">' + R.map(function (x) {
-        return '<div class="row flat"><span class="nm">' + x[1] + '</span><span class="sub">' + x[2] + '</span><span class="val adm-repbtns">' +
-          '<button class="adm-dl" type="button" data-an-rep="' + x[0] + '" data-an-as="' + repAs + '" aria-label="' + esc(t('Download {name}', { name: x[1] })) + '">' + DL + '</button></span></div>';
-      }).join('') + '</div></section>';
+      return '<section class="card" id="anReports"><h2>' + t('Reports') + '</h2><button class="btn" type="button" data-rp-start="1">' + t('Make a report') + '</button></section>';
     }
 
     /* ---- a team's pane of glass ---- */
@@ -273,7 +266,7 @@
       var c = X.companies().filter(function (x) { return x.id === id; })[0]; if (!c) return;
       var mine = ev.filter(function (e) { return e.company_id === id; }).slice().reverse(), n = tally(mine);
       var who = {}; mine.forEach(function (e) { who[e.person_id] = 1; });
-      X.showSheet('<div><h3>' + nm(c.name) + '</h3><p class="role">' + t('The whole history, newest first') + '</p></div><div class="form">' +
+      X.showSheet('<div><h3>' + nm(c.name) + '</h3><p class="role">' + t('The whole history, newest first') + '</p></div><div class="form"><button class="btn" type="button" data-rp-from="company:' + esc(c.id) + '">' + t('Make its report') + '</button>' +
         '<div class="adm-stats">' + stat(n.special, t('Special requests')) + stat(n.meeting + n.orientation + n.workshop, t('Meetings and orientations')) + stat(short(n.value), t('EGP sales')) + '</div>' +
         '<p class="note">' + t('Sales agents who worked with this company: {n}', { n: Object.keys(who).length }) + '</p>' +
         '<div class="rows an adm-hist">' + (mine.length ? mine.map(function (e) {
@@ -286,21 +279,22 @@
     /* ==== THE REPORTS (js/report.js, Team Pulse's own pages) ==== */
     var PAL = { green: '#1E9E78', yellow: '#E0A800', slate: '#7C8794', light: '#CFC8C0', orange: '#F7951E', black: '#0C0907', red: '#C4472F' };
     var CAP = 40;
-    function cap(tb) { if (tb.rows.length > CAP) { tb.more = tb.rows.length - CAP; } return tb; }
+    /* build 218: as Team Pulse's reports say it (a bare number stood under a long table); a company's whole history prints whole */
+    function cap(tb) { var C = tb.whole ? 600 : CAP; if (tb.rows.length > C) { tb.pdfRows = tb.rows.slice(0, C); tb.more = t('{n} more rows are in the Excel file.', { n: tb.rows.length - C }); } return tb; }
     function teamOfP(p) { var tm = p && X.team(p.team_id); return tm ? X.teamLabel(tm) : ''; }
     function dirOfT(tm) { var d = tm && X.person(tm.director_id); return d ? d.name : t('No director yet'); }
     function base(title, kind, r, tiles, sections, answer) {
       var made = new Date(), me = X.session;
-      var rep = { title: title, kind: t('Admin') + ' · ' + kind, range: rangeText(r),
-        subtitle: t('Every team · {dates}', { dates: rangeText(r) }),
+      var rep = { title: title, kind: t('Admin') + ' · ' + kind, range: fileRange(r),
+        subtitle: t('Every team · {dates}', { dates: fileRange(r) }),
         by: t('Prepared by {name}, {title} · {date}', { name: me.name, title: t('Admin'), date: X.dayText(back(0)) }),
         demo: X.demo ? t('DEMO FIGURES. The activity in this file is invented for the demonstration.') : '', rtl: AR,
         answer: answer, summary: tiles, sections: sections,
-        meta: [[t('Dates'), rangeText(r)], [t('Made on'), made, 'datetime'], [t('Prepared by'), me.name], [t('What it covers'), t('Every team')]],
+        meta: [[t('Dates'), fileRange(r)], [t('Made on'), made, 'datetime'], [t('Prepared by'), me.name], [t('What it covers'), t('Every team')]],
         labels: { summary: t('In these dates'), summarySheet: t('Summary'), analysis: t('What it shows'), demoFoot: t('DEMO FIGURES'), page: t('Page {n} of {m}'), continued: t('continued'), none: t('Nothing in these dates.'),
           where: t('Where it is in the app'), how: t('How it is counted'), sentence: t('In one sentence'), contents: t('In this report'), andMore: t('{n} more inside') },
         tables: [], notes: answer ? [answer] : [] };
-      sections.forEach(function (s) { s.where = s.where || [t('Admin'), t('Analysis')]; (s.notes || []).forEach(function (x) { rep.notes.push(x); }); (s.tables || []).forEach(function (tb) { rep.tables.push(tb); }); });
+      sections.forEach(function (s) { s.where = s.where || [t('Admin'), t('Analysis')]; (s.notes || []).forEach(function (x) { rep.notes.push(x); }); (s.tables || []).forEach(function (tb) { if (!tb.pdfOnly) rep.tables.push(tb); }); });
       return rep;
     }
     function agentCols() {
@@ -400,22 +394,25 @@
       setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
       return false;
     }
-    function download(key, as, btn) {
-      if (!ev && key !== 'inventory') return;
+    /* a report handed over as the file she chose. made: the report, or the promise of one */
+    function make(made, as, btn, r) {
       var failedNow = function (e) { if (root.console) console.error(e); X.toast(t('The file could not be made. Try again.')); };
       if (btn) { if (btn.disabled) return; btn.disabled = true; }
       var done = function () { if (btn) btn.disabled = false; };
-      var made = key === 'inventory' ? inventoryReport() : Promise.resolve(describe(key));
       if (as === 'pdf') X.toast(t('Preparing the PDF…'));
-      made.then(function (rep) {
+      Promise.resolve(made).then(function (rep) {
         if (!rep) return done();
-        var r = range(), file = 'Main Marks - Admin - ' + String(rep.title).replace(/[\\\/:*?"<>|]/g, ' ').trim() + ' - ' + (key === 'inventory' ? back(0) : r.from + (r.from === r.to ? '' : ' to ' + r.to)) + (X.demo ? ' - DEMO.' : '.');
+        var file = 'Main Marks - Admin - ' + String(rep.title).replace(/[\\\/:*?"<>|]/g, ' ').trim() + ' - ' + (r.from + (r.from === r.to ? '' : ' to ' + r.to)) + (X.demo ? ' - DEMO.' : '.');
         if (as === 'xlsx') {
           if (!save(new Blob([MM.xlsx.workbook(rep)], { type: MM.xlsx.type }), file + 'xlsx')) X.toast(t('Downloaded as Excel: {name}', { name: rep.title }));
           return done();
         }
         return pdfBlob(rep).then(function (blob) { if (!save(blob, file + 'pdf')) X.toast(t('Downloaded as PDF: {name}', { name: rep.title })); done(); });
       }).catch(function (e) { failedNow(e); done(); });
+    }
+    function download(key, as, btn) {
+      if (!ev && key !== 'inventory') return;
+      make(key === 'inventory' ? inventoryReport() : describe(key), as, btn, key === 'inventory' ? { from: back(0), to: back(0) } : range());
     }
 
     /* ---- taps ---- */
@@ -428,7 +425,6 @@
       }
       if ((x = h('data-an-p'))) { period = x.dataset.anP; X.draw(); return true; }
       if ((x = h('data-an-cv'))) { cview = x.dataset.anCv; X.draw(); return true; }
-      if ((x = h('data-an-fmt'))) { repAs = x.dataset.anFmt; var card = document.getElementById('anReports'); if (card) card.outerHTML = reportsCard(); else X.draw(); return true; }
       if ((x = h('data-an-state'))) { cstate = x.dataset.anState; if (X.tab() !== 'companies') { cview = 'activity'; X.go('companies'); } else X.draw(); return true; }
       if ((x = h('data-an-dir'))) { dirPick = x.dataset.anDir; X.draw(); return true; }
       if ((x = h('data-an-team'))) { openTeam(x.dataset.anTeam); return true; }
@@ -454,6 +450,11 @@
     return {
       screen: screen, glance: glance, companies: companies, cswitch: companiesSwitch, activity: function () { return cview === 'activity'; }, click: click, closePane: closeTeam,
       refresh: function () { ev = null; failed = false; },
+      /* build 218: for js/admin-reports.js */
+      events: function () { return ev; }, read: function () { return ev ? Promise.resolve() : load().then(function () { if (!ev) throw new Error('store'); }); }, inR: inR, before: before, span: span, shift: shift, back: back, rangeText: rangeText, fileRange: fileRange, tally: tally, states: states, listed: listed,
+      STATE: STATE, KIND: KIND, kindOf: kindOf, short: short, PAL: PAL, base: base, cap: cap, make: make,
+      describe: function (r, k) { OV = { from: r.from, to: r.to }; try { return describe(k); } finally { OV = null; } },
+      inventory: function (as, btn) { make(inventoryReport(), as, btn, { from: back(0), to: back(0) }); },
       /* for checks */
       _describe: function (k) { return ev ? describe(k) : null; }, _states: function () { return ev ? states(range()) : null; }, _set: function (p) { period = p; }
     };
