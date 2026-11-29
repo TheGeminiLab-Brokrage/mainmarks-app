@@ -603,26 +603,20 @@
   }
 
   /* BUILD 222, THE FIRST PICTURE ON A PHONE WAS SLOW (11 to 27 s from a fresh browser, seen 29 Nov 2026):
-     its files, about 1 MB, were only asked for when the post sheet opened. The unit page now fetches them as
-     soon as a unit or Find a unit's cards are on the screen, so they are mostly there at the send. The same
-     list the two pictures below load. Nothing is drawn here, a failure is silent (the sheet tries again),
-     and a phone set to save data is left alone. */
-  function savingData() { var nav = root.navigator; return !!(nav && nav.connection && nav.connection.saveData); }
-  /* the two every post of a line shares (the master plan, also in the PDF, and the line's logo): as soon as
-     the unit page has its list */
-  function warmShared(p, u) {
-    if (savingData() || !u || !canPicture(p, u)) return;
-    [p.offer.art.master, logoOf(p, u)].forEach(function (src) { if (src) loadImage(src).catch(function () {}); });
-  }
-  function warm(p, opts) {
-    var a;
-    if (savingData()) return;
-    if (!p || !opts || !opts.length || !(opts.length > 1 ? canPictureOptions(p, opts) : canPicture(p, opts[0].unit))) return;
-    a = p.offer.art;
-    var u0 = opts[0].unit, list = [a.master, logoOf(p, u0)];
-    opts.forEach(function (x) { list.push(a.plates[x.unit.building][x.unit.fid]); });
-    if (opts.length === 1 || !floorsLayout(p, opts)) list.push(a.floors[u0.fid]);
-    list.forEach(function (src) { if (src) loadImage(src).catch(function () {}); });
+     its files, about 1 MB, were only asked for when the post sheet opened. The unit page now fetches them
+     ahead (js/lineflow.js fetchAhead, build 223). This is the list: one job a file, the same files the two
+     pictures load, the shared two first. `shared`: only those two (the master plan, also in the PDF, and the
+     line's logo). A phone set to save data gets none. */
+  function jobs(p, opts, shared) {
+    var nav = root.navigator, a, u0, list;
+    if (nav && nav.connection && nav.connection.saveData) return [];
+    if (!p || !opts || !opts.length || !opts[0].unit || !(opts.length > 1 ? canPictureOptions(p, opts) : canPicture(p, opts[0].unit))) return [];
+    a = p.offer.art; u0 = opts[0].unit; list = [a.master, logoOf(p, u0)];
+    if (!shared) {
+      opts.forEach(function (x) { list.push(a.plates[x.unit.building][x.unit.fid]); });
+      if (opts.length === 1 || !floorsLayout(p, opts)) list.push(a.floors[u0.fid]);
+    }
+    return list.filter(Boolean).map(function (src) { return function () { return loadImage(src); }; });
   }
 
   /* o: { project, options, lang } -> Promise<Blob> */
@@ -1262,6 +1256,6 @@
   }
 
   MM.post = { caption: caption, picture: picture, canPicture: canPicture, open: open,
-              captionOptions: captionOptions, pictureOptions: pictureOptions, canPictureOptions: canPictureOptions, warm: warm, warmShared: warmShared };
+              captionOptions: captionOptions, pictureOptions: pictureOptions, canPictureOptions: canPictureOptions, jobs: jobs };
   if (typeof module === 'object' && module.exports) module.exports = MM.post;
 }(typeof window !== 'undefined' ? window : globalThis));

@@ -772,8 +772,14 @@
         build(res);
         stampNow();
         ver.then(function (v) { seenVersion = v; });
-        /* build 222: the post's two shared pictures, once this screen has had a moment */
-        setTimeout(function () { if (MM.post && MM.post.warmShared) MM.post.warmShared(p, rows.filter(function (x) { return x.sellable && MM.post.canPicture(p, x); })[0]); }, 1200);
+        /* builds 222, 223: what every offer of this line carries, once the night view is on the screen */
+        setTimeout(function () {
+          var ahead = function () {
+            var first = rows.filter(function (x) { return x.sellable && MM.post && MM.post.canPicture(p, x); })[0];
+            if (first && !cur.u && !due.length) fetchAhead(postJobs([first], true).concat(pdfJobs(first, true)));
+          };
+          if (base.complete) ahead(); else base.addEventListener('load', ahead, { once: true });
+        }, 1200);
         if (cur.b) selectBuilding(cur.b, false, true);
         if (buzzAsk) openBuzz();                     /* build 187 */
       }).catch(function (err) {
@@ -1279,13 +1285,25 @@
       return search.kind === 'cheapest' && !!search.match && search.match(u);
     }
 
-    /* build 222: the pictures a post of these units needs (js/post.js warm), asked for once the screen has
-       rested, so typing a budget or tapping through units does not fetch every one passed over */
-    var warmT = {};
+    /* FETCHED AHEAD OF THE SEND (builds 222 and 223). The files an offer needs (js/post.js jobs, js/offerpdf.js
+       jobs), two at a time, so they do not crowd out the picture on the screen; a new list replaces what is left
+       of the old one; and the moment "Who is this offer for?" opens the rest is dropped, so what the agent is
+       waiting for has the line to itself. A failure is silent: the send asks for the file again. */
+    var due = [], going = 0, warmT = {};
+    function fetchAhead(jobs) { due = jobs; fetchNext(); }
+    function fetchNext() {
+      var done = function () { going--; fetchNext(); };
+      while (going < 2 && due.length) { going++; due.shift()().then(done, done); }
+    }
+    function postJobs(units, shared) { return MM.post && MM.post.jobs ? MM.post.jobs(p, units.map(function (u) { return { unit: u }; }), shared) : []; }
+    function pdfJobs(u, shared) { return MM.offerPdf && MM.offerPdf.jobs ? MM.offerPdf.jobs(p, u, shared) : []; }
+    /* once the screen has rested, so typing a budget or tapping through units does not fetch every one passed over.
+       One unit can go as a post or as the offer PDF; Find a unit's cards go as a post only. */
     function warmSoon(key, units) {
-      if (!MM.post || !MM.post.warm) return;
       clearTimeout(warmT[key]);
-      warmT[key] = setTimeout(function () { MM.post.warm(p, units.map(function (u) { return { unit: u }; })); }, 700);
+      warmT[key] = setTimeout(function () {
+        fetchAhead(postJobs(units).concat(key === 'unit' ? pdfJobs(units[0]) : []));
+      }, 700);
     }
     function selectUnit(code, keep) {
       /* build 155: every unit of the sheet opens, whatever its status; only an available one is offered */
@@ -1466,8 +1484,10 @@
            to open the share sheet once the tap has waited for anything; so the
            Continue tap must find it ready (playbook 01: "Build the share file
            when the panel opens"). */
-        var made = null, ready = null;
-        if (!demo && withPdf) ready = makePdf().then(function (r) { made = r; return r; });
+        /* build 223: and it starts when "Offer PDF" is the choice (a broker's request picks it at once). Until
+           222 it started at this tap for every offer, so a post was drawn while 3 MB of a PDF nobody sent came in. */
+        var made = null, start = null;
+        if (!demo && withPdf) start = function () { return makePdf().then(function (r) { made = r; return r; }); };
         /* build 84: first, WHO IS IT FOR (developer playbook §13; promised in
            the quotation): a broker's special request, counted for that
            company, or a general broadcast. Then it goes. */
@@ -1489,7 +1509,7 @@
             return;
           }
           deliver(made, offerText(), sent(who, 'pdf', c.u, offerKey([{ code: c.u.code, plan: c.pl && c.pl.id }])));       /* still inside the Continue tap */
-        }, { ready: ready, withPdf: withPdf });
+        }, { start: start, withPdf: withPdf });
       });
       /* the offer leaves the app. A phone: the PDF (and the text) through its
          share sheet. A laptop: WhatsApp Web with the text, and the PDF saved to
@@ -1617,9 +1637,10 @@
         MM.auth.offerLeft(ref, saved); ref = null;
       };
     }
-    /* how.ready (build 88): the offer PDF being made for a real phone; Continue
+    /* how.start (builds 88, 223): makes the offer PDF for a real phone, once "Offer PDF" is chosen; Continue
        waits for it, so the share sheet can open inside that tap */
     function askAudience(then, how) {
+      clearTimeout(warmT.cards); clearTimeout(warmT.unit); due = [];
       var last = null;
       try { last = JSON.parse(sessionStorage.getItem(AUD_KEY) || 'null'); } catch (e) { last = null; }
       var demo = demoPhone(), asked = demo && demo.request && demo.request.company;
@@ -1713,6 +1734,7 @@
       var format = null, fmtPicked = false;
       function setFormat(f, byHand) {
         format = f;
+        if (f === 'pdf') begin();
         if (byHand) fmtPicked = true;
         [].forEach.call(fmtOpts.children, function (b) { b.setAttribute('aria-pressed', String(b.dataset.f === f)); });
         check();
@@ -1885,9 +1907,11 @@
       var acts = el('div', 'q-who-acts');
       var cancel = el('button', 'q-ghost', t('Cancel')); cancel.type = 'button';
       var go2 = el('button', 'q-cta', t('Continue to WhatsApp')); go2.type = 'button';
-      var pending = !!(how && how.ready);
-      if (pending) {
-        how.ready.then(function () { pending = false; check(); },
+      var pending = false, begun = false;
+      function begin() {
+        if (begun || !(how && how.start)) return;
+        begun = pending = true;
+        how.start().then(function () { pending = false; check(); },
           function () {
             pending = false; check();
             card.insertBefore(el('p', 'q-who-note', t('The offer PDF could not be made, so the text goes alone.')), acts);

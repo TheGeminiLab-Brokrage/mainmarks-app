@@ -14,7 +14,7 @@ const CONFIG = {
   /* Bumped on every deploy, and matched by the ?v= on every script tag in
      the HTML. That pair is what stops a returning phone running yesterday's
      JavaScript. See README, "Deploying". */
-  build: 222,
+  build: 223,
 
   /* BUILD 171 (Muhanad, 17 Nov 2026: "finalize the sales view, remove anything that says this is a
      demo, for example the build number"). false = no demo marks on the screens a SALES AGENT sees:
@@ -434,7 +434,7 @@ const CONFIG = {
          behind it and the billboard stay as they were. Clinics and R- Residence are still lit by code (credits ran out). */
       /* BUILD 165: allLit = every building lit (all floors, shops, roofs; scripts/make-night-aerial.js line `all`).
          A line page opens dark and lights ONLY the building chosen, cut out of this picture by its outline. */
-      aerial: { img: 'img/moray-night-161.webp', allLit: 'img/moray-night-165-all.webp',
+      aerial: { img: 'img/moray-night-223.webp', allLit: 'img/moray-night-223-all.webp',
                 source: 'Main Marks render MORAY-CAM-DAY-01 (sent 14 Nov 2026), turned to night by scripts/make-night-aerial.js' },
 
       /* The wordmark is lifted as vector outlines off the Moray CI, p.18
@@ -542,7 +542,7 @@ const CONFIG = {
           line:   'A lively, walkable hub of shops, cafés and dining.',   lineSource: 'Moray brochure, PDF p.28',
           facts:  [ { k: 'Unit sizes', v: '43 – 2,444 m²' }, { k: 'Where', v: 'Street level and ground floor' } ],
           factsSource: 'Moray brochure, PDF p.18, 19, 28',
-          lit:    'img/moray-night-205-commercial.webp', /* build 205 (Muhanad, 26 Nov: "building E1 is not perfect so fix it"): E1's whole shop front lit, not thin lines; composite.js SHOPS=20 adds the traced shop fronts (shops.json) to where light may come from, since E1's building shape stops above its shop glass; same settings otherwise. build 204 (Muhanad, 26 Nov 2026): ONLY the ground floors lit, every building where any ground floor shows (E2 from its right side); the light taken from his Nano Banana picture (Downloads Gemini_Generated_Image_a2ycpga2ycpga2yc.jpg) onto moray-night-161 by scripts/night-aerial/composite.js (k 0.3582, ox 0, oy -4; DETAIL=3 SOFT=3 DENSE=10 WARM=0.008 DMIN=0.006 GROW=24, all 14 ids): its warm light, our render's detail, the billboard and every typical floor untouched; roofs no longer lit. Before: build 170: back to the 168 picture (his choice, 17 Nov 2026: the 169 pool and paving glow were too much; trees softly lit, pool dark). build 159: the traced shop fronts of the five front buildings and the light they throw on the terraces, the plaza pool, the roof seating decks */
+          lit:    'img/moray-night-223-commercial.webp', /* build 205 (Muhanad, 26 Nov: "building E1 is not perfect so fix it"): E1's whole shop front lit, not thin lines; composite.js SHOPS=20 adds the traced shop fronts (shops.json) to where light may come from, since E1's building shape stops above its shop glass; same settings otherwise. build 204 (Muhanad, 26 Nov 2026): ONLY the ground floors lit, every building where any ground floor shows (E2 from its right side); the light taken from his Nano Banana picture (Downloads Gemini_Generated_Image_a2ycpga2ycpga2yc.jpg) onto moray-night-161 by scripts/night-aerial/composite.js (k 0.3582, ox 0, oy -4; DETAIL=3 SOFT=3 DENSE=10 WARM=0.008 DMIN=0.006 GROW=24, all 14 ids): its warm light, our render's detail, the billboard and every typical floor untouched; roofs no longer lit. Before: build 170: back to the 168 picture (his choice, 17 Nov 2026: the 169 pool and paving glow were too much; trees softly lit, pool dark). build 159: the traced shop fronts of the five front buildings and the light they throw on the terraces, the plaza pool, the roof seating decks */
           floors: ['street', 'ground'],          /* Retail, Bank, Pharmacy / F&B, Retail, Showroom, Pharmacy in their legends, PDF p.18-19 */
 
           /* --- the line page: the same flow + Find a unit as every line (build 100).
@@ -671,7 +671,7 @@ const CONFIG = {
           line:   'From agile studios to corporate headquarters.',   lineSource: 'Moray brochure, PDF p.35',
           facts:  [ { k: 'Unit sizes', v: '42 – 1,410 m²' }, { k: 'Buildings', v: '8 administrative' } ],
           factsSource: 'Moray brochure, PDF p.14, 35',
-          lit:    'img/moray-night-167-admin.webp',      /* first to third floors of the office blocks, clinics left dark */
+          lit:    'img/moray-night-223-admin.webp',      /* first to third floors of the office blocks, clinics left dark */
           floors: ['first', 'second', 'third'],  /* "Admin" in their legends, PDF p.20-22 */
 
           /* --- the line page: the same Qomor flow + Find a unit as Moray
@@ -749,7 +749,7 @@ const CONFIG = {
              inside it. The card shows only this one (Muhanad, 24 Nov 2026). */
           facts:  [ { k: 'Unit sizes', v: '43 – 467 m²' }, { k: 'Units', v: '153 administrative' }, { k: 'Area', v: '13,027 m² + 609 m² terraces' } ],
           factsSource: 'The Fourth brochure, PDF p.10, 14-16',
-          lit:    'img/moray-night-167-fourth.webp',     /* the fourth-floor band only */
+          lit:    'img/moray-night-223-fourth.webp',     /* the fourth-floor band only */
           floors: ['fourth'],                   /* "Positioned on the fourth floor" — CI PDF p.4 */
 
           /* --- the line page (build 70): as Moray Wellness. WHICH ROWS:
@@ -825,7 +825,7 @@ const CONFIG = {
           line:   'This is where the art of healing finds its stage.', lineSource: 'Moray brochure, PDF p.37',
           facts:  [ { k: 'Unit sizes', v: '41 – 203 m²' }, { k: 'Buildings', v: '2 clinical' } ],
           factsSource: 'Moray brochure, PDF p.14, 37',
-          lit:    'img/moray-night-163-wellness.webp',   /* the two Clinics blocks, PDF p.20 */
+          lit:    'img/moray-night-223-wellness.webp',   /* the two Clinics blocks, PDF p.20 */
           floors: ['first', 'second', 'third'],  /* "Clinics" in their legends, PDF p.20-22 */
 
           /* --- the line page, laid out as the CCR app's Ayyam page (build 49)
@@ -937,7 +937,7 @@ const CONFIG = {
           line:   'Fully furnished serviced apartments.',             lineSource: 'Moray brochure, PDF p.40',
           facts:  [ { k: 'Unit sizes', v: '38 – 83 m²' }, { k: 'Buildings', v: '4 serviced apartments' } ],
           factsSource: 'Moray brochure, PDF p.14, 40',
-          lit:    'img/moray-night-162-residence.webp',  /* the four back-row blocks; which blocks are serviced is INFERRED, not confirmed by the client */
+          lit:    'img/moray-night-223-residence.webp',  /* the four back-row blocks; which blocks are serviced is INFERRED, not confirmed by the client */
           floors: null,                          /* not on any legend — every plan is shown */
 
           /* --- the line page (build 70): as Moray Wellness. Main Marks'

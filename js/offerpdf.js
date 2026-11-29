@@ -127,5 +127,20 @@
     });
   }
 
-  MM.offerPdf = { can: can, make: make };
+  /* BUILD 223 (Muhanad, 29 Nov 2026: "we want the offer to generayed quickly 24 sec is a lot"). Every file of
+     the PDF was asked for at the tap: about 3 MB, 43 s on a slowed weak line. The unit page now fetches them
+     ahead (js/lineflow.js fetchAhead), into the same lists make() reads, so nothing is fetched twice. This is
+     the list, one job a step: the PDF maker, the fonts, the unit's two drawings, then the line's pictures.
+     `shared`: without the unit's own two. Nothing is drawn here. A phone set to save data gets none. */
+  function jobs(project, unit, shared) {
+    var nav = root.navigator, want, keys, own = { plate: 1, plan: 1 };
+    if ((nav && nav.connection && nav.connection.saveData) || !unit || !can(project, unit)) return [];
+    want = MM.pdf.artwork(project, unit);
+    keys = Object.keys(want).filter(function (k) { return typeof want[k] === 'string' && want[k] && !(shared && own[k]); })
+      .sort(function (a, b) { return (own[b] || 0) - (own[a] || 0); });
+    return [function () { return script('vendor/jspdf.umd.min.js'); }, function () { return fonts(MM.lang === 'ar' ? 'ar' : 'en'); }]
+      .concat(keys.map(function (k) { return function () { return picture(want[k]); }; }));
+  }
+
+  MM.offerPdf = { can: can, make: make, jobs: jobs };
 }(typeof window !== 'undefined' ? window : globalThis));
