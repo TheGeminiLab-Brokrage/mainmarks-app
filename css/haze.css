@@ -142,6 +142,11 @@ html[data-view="my"] .showing { margin-top: -4px; }
 .st186 span { font-size: 12.5px; }
 .st186 b::after { margin-inline-start: 3px; }
 }
+/* build 222: the group's name on its own line, its figure under it. On one line "Never asked" was cut at 390 px
+   beside a three-figure number, and the list will hold about 2,000 companies. */
+.st186 { grid-template-columns: 9px minmax(0, 1fr); row-gap: 2px; }
+.st186 b { grid-column: 2; font-size: 20px; }
+.st186 span { white-space: normal; }
 /* the graph reads a day under the finger */
 .curve186 { position: relative; }
 .chart186 { touch-action: pan-y; cursor: crosshair; }

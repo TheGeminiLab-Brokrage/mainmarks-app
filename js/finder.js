@@ -167,7 +167,7 @@
 
     var S = { sizes: [], floors: [], facets: {}, min: null, max: null, hold: false, cash: null, quarter: null };
     var units = [], listeners = [], chips = [];
-    var pickBuilding = null, showUnit = null, showAll = false, sendOptions = null;
+    var pickBuilding = null, showUnit = null, showAll = false, sendOptions = null, optionsShown = null;
     var has = function (a, v) { return a.indexOf(v) >= 0; };
     var flip = function (a, v) { var i = a.indexOf(v); if (i >= 0) a.splice(i, 1); else a.push(v); };
 
@@ -756,6 +756,8 @@
       if (ans.value) cards.push({ x: ans.value, role: 'value' });
       if (ans.stretch) cards.push({ x: ans.stretch, role: 'stretch' });
       if (cards.length > 1 && ans.kind !== 'closest') {
+        /* build 222: the page fetches the post's pictures while the cards are read */
+        if (optionsShown) optionsShown(cards.map(function (c) { return c.x.u; }));
         var sendB = el('button', 'fd-send', t('Send these {n} options on WhatsApp', { n: cards.length }));
         sendB.type = 'button';
         sendB.addEventListener('click', function () {
@@ -950,6 +952,7 @@
       onPickBuilding: function (fn) { pickBuilding = fn; },
       onShowUnit: function (fn) { showUnit = fn; },
       onSendOptions: function (fn) { sendOptions = fn; },
+      onOptions: function (fn) { optionsShown = fn; },
       open: setOpen,
       /* for the checks only: the state, read-only */
       state: function () { return JSON.parse(JSON.stringify(S)); }

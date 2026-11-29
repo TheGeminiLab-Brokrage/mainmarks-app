@@ -218,10 +218,12 @@
   /* ================================================================ picture */
 
   var imgs = {};
-  function loadImage(src) {
+  function loadImage(src, soon) {
     if (!imgs[src]) {
       imgs[src] = new Promise(function (ok, fail) {
         var im = new Image();
+        /* build 222: a picture the agent is waiting for goes ahead of the page's other pictures */
+        if (soon) im.fetchPriority = 'high';
         im.onload = function () { ok(im); };
         im.onerror = function () { delete imgs[src]; fail(new Error('Could not load ' + src)); };
         im.src = src + '?v=' + V;
@@ -319,8 +321,8 @@
       ? Promise.all(['600 100px Manrope', '500 30px Manrope', '700 22px Manrope', '600 30px "IBM Plex Sans Arabic"', '500 30px "IBM Plex Sans Arabic"']
           .map(function (f) { return document.fonts.load(f, AR_PIC ? 'عيادة' : 'A'); })).catch(function () {})
       : Promise.resolve();
-    return Promise.all([loadImage(a.master), loadImage(a.plates[u.building][u.fid]), loadImage(a.floors[u.fid]),
-      logoSrc ? loadImage(logoSrc) : Promise.resolve(null), fontsReady])
+    return Promise.all([loadImage(a.master, true), loadImage(a.plates[u.building][u.fid], true), loadImage(a.floors[u.fid], true),
+      logoSrc ? loadImage(logoSrc, true) : Promise.resolve(null), fontsReady])
       .then(function (g) {
         var master = g[0], plate = g[1], plan = g[2], logo = g[3];
         var W = 1200, F = '"Manrope", "IBM Plex Sans Arabic", "Segoe UI", Arial, sans-serif';
@@ -594,22 +596,49 @@
     return !!(opts && opts.length > 1 && opts.every(function (x) { return canPicture(p, x.unit); }));
   }
 
+  /* a wide cut (the street level under HA) leaves the list no room beside it: the several-floor layout */
+  function floorsLayout(p, opts) {
+    var b0 = p.plates[opts[0].unit.building][opts[0].unit.fid];
+    return !samePlace(opts) || 860 * (b0[2] - b0[0]) / (b0[3] - b0[1]) > 1200 - 2 * 44 - 40 - 460;
+  }
+
+  /* BUILD 222, THE FIRST PICTURE ON A PHONE WAS SLOW (11 to 27 s from a fresh browser, seen 29 Nov 2026):
+     its files, about 1 MB, were only asked for when the post sheet opened. The unit page now fetches them as
+     soon as a unit or Find a unit's cards are on the screen, so they are mostly there at the send. The same
+     list the two pictures below load. Nothing is drawn here, a failure is silent (the sheet tries again),
+     and a phone set to save data is left alone. */
+  function savingData() { var nav = root.navigator; return !!(nav && nav.connection && nav.connection.saveData); }
+  /* the two every post of a line shares (the master plan, also in the PDF, and the line's logo): as soon as
+     the unit page has its list */
+  function warmShared(p, u) {
+    if (savingData() || !u || !canPicture(p, u)) return;
+    [p.offer.art.master, logoOf(p, u)].forEach(function (src) { if (src) loadImage(src).catch(function () {}); });
+  }
+  function warm(p, opts) {
+    var a;
+    if (savingData()) return;
+    if (!p || !opts || !opts.length || !(opts.length > 1 ? canPictureOptions(p, opts) : canPicture(p, opts[0].unit))) return;
+    a = p.offer.art;
+    var u0 = opts[0].unit, list = [a.master, logoOf(p, u0)];
+    opts.forEach(function (x) { list.push(a.plates[x.unit.building][x.unit.fid]); });
+    if (opts.length === 1 || !floorsLayout(p, opts)) list.push(a.floors[u0.fid]);
+    list.forEach(function (src) { if (src) loadImage(src).catch(function () {}); });
+  }
+
   /* o: { project, options, lang } -> Promise<Blob> */
   function pictureOptions(o) {
     var p = o.project, opts = o.options, AR_PIC = o.lang === 'ar', L = AR_PIC ? 'ar' : 'en', W8 = PIC[L], X = OPT[L];
     if (!canPictureOptions(p, opts)) return Promise.reject(new Error('One of these units has no traced drawing'));
-    /* 2026-11-04: a wide cut (the street level under HA) leaves the list no room beside it: the several-floor
-       layout puts the drawing across the picture and the list under it */
-    var b0 = p.plates[opts[0].unit.building][opts[0].unit.fid];
-    if (!samePlace(opts) || 860 * (b0[2] - b0[0]) / (b0[3] - b0[1]) > 1200 - 2 * 44 - 40 - 460) return pictureFloors(o);
+    /* 2026-11-04: such a post puts the drawing across the picture and the list under it */
+    if (floorsLayout(p, opts)) return pictureFloors(o);
     var u0 = opts[0].unit, a = p.offer.art, box = p.plates[u0.building][u0.fid], logoSrc = logoOf(p, u0);
     var C = palette(p, u0), PRIMARY = C.primary, ACCENT = C.accent, TEXT = C.text, GREY = C.grey, RULE = C.rule;
     var fontsReady = root.document && document.fonts && document.fonts.load
       ? Promise.all(['600 100px Manrope', '500 30px Manrope', '700 22px Manrope', '600 30px "IBM Plex Sans Arabic"', '500 30px "IBM Plex Sans Arabic"']
           .map(function (f) { return document.fonts.load(f, AR_PIC ? 'عيادة' : 'A'); })).catch(function () {})
       : Promise.resolve();
-    return Promise.all([loadImage(a.master), loadImage(a.plates[u0.building][u0.fid]), loadImage(a.floors[u0.fid]),
-      logoSrc ? loadImage(logoSrc) : Promise.resolve(null), fontsReady])
+    return Promise.all([loadImage(a.master, true), loadImage(a.plates[u0.building][u0.fid], true), loadImage(a.floors[u0.fid], true),
+      logoSrc ? loadImage(logoSrc, true) : Promise.resolve(null), fontsReady])
       .then(function (g) {
         var master = g[0], plate = g[1], plan = g[2], logo = g[3];
         var W = 1200, F = '"Manrope", "IBM Plex Sans Arabic", "Segoe UI", Arial, sans-serif';
@@ -764,8 +793,8 @@
       ? Promise.all(['600 100px Manrope', '500 30px Manrope', '700 22px Manrope', '600 30px "IBM Plex Sans Arabic"', '500 30px "IBM Plex Sans Arabic"']
           .map(function (f) { return document.fonts.load(f, AR_PIC ? 'عيادة' : 'A'); })).catch(function () {})
       : Promise.resolve();
-    var loads = [loadImage(a.master), logoSrc ? loadImage(logoSrc) : Promise.resolve(null), fontsReady];
-    places.forEach(function (q) { loads.push(loadImage(a.plates[q.building][q.fid])); });
+    var loads = [loadImage(a.master, true), logoSrc ? loadImage(logoSrc, true) : Promise.resolve(null), fontsReady];
+    places.forEach(function (q) { loads.push(loadImage(a.plates[q.building][q.fid], true)); });
     return Promise.all(loads).then(function (g) {
       var master = g[0], logo = g[1];
       places.forEach(function (q, i) { q.img = g[3 + i]; q.box = p.plates[q.building][q.fid]; q.letter = bLetter(q.buildingName, { building: q.building }); });
@@ -1233,6 +1262,6 @@
   }
 
   MM.post = { caption: caption, picture: picture, canPicture: canPicture, open: open,
-              captionOptions: captionOptions, pictureOptions: pictureOptions, canPictureOptions: canPictureOptions };
+              captionOptions: captionOptions, pictureOptions: pictureOptions, canPictureOptions: canPictureOptions, warm: warm, warmShared: warmShared };
   if (typeof module === 'object' && module.exports) module.exports = MM.post;
 }(typeof window !== 'undefined' ? window : globalThis));

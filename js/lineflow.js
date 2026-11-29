@@ -676,6 +676,7 @@
        round 2). Inside the building the floors and units follow it. */
     if (finder) {
       finder.onChange(function (out) { search = out; paint(); });
+      finder.onOptions(function (units) { warmSoon('cards', units); });
       finder.onPickBuilding(function (key) {
         var b = byKey(key);
         if (!b) return;
@@ -771,6 +772,8 @@
         build(res);
         stampNow();
         ver.then(function (v) { seenVersion = v; });
+        /* build 222: the post's two shared pictures, once this screen has had a moment */
+        setTimeout(function () { if (MM.post && MM.post.warmShared) MM.post.warmShared(p, rows.filter(function (x) { return x.sellable && MM.post.canPicture(p, x); })[0]); }, 1200);
         if (cur.b) selectBuilding(cur.b, false, true);
         if (buzzAsk) openBuzz();                     /* build 187 */
       }).catch(function (err) {
@@ -1276,6 +1279,14 @@
       return search.kind === 'cheapest' && !!search.match && search.match(u);
     }
 
+    /* build 222: the pictures a post of these units needs (js/post.js warm), asked for once the screen has
+       rested, so typing a budget or tapping through units does not fetch every one passed over */
+    var warmT = {};
+    function warmSoon(key, units) {
+      if (!MM.post || !MM.post.warm) return;
+      clearTimeout(warmT[key]);
+      warmT[key] = setTimeout(function () { MM.post.warm(p, units.map(function (u) { return { unit: u }; })); }, 700);
+    }
     function selectUnit(code, keep) {
       /* build 155: every unit of the sheet opens, whatever its status; only an available one is offered */
       var u = rows.filter(function (x) { return x.code === code; })[0];
@@ -1315,6 +1326,7 @@
         return;
       }
       if (!plans.some(function (pl) { return pl.id === planId; })) planId = plans[0].id;
+      warmSoon('unit', [u]);
       detail.appendChild(el('p', 'q-k', t('Payment plan')));
       var ps = el('select', 'q-select q-plansel');
       ps.setAttribute('aria-label', t('Payment plan'));

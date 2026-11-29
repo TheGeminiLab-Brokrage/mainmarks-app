@@ -414,12 +414,13 @@
     }
 
     /* every company a row can stand on: listed, switched off, or waiting for the admin. A spelling the
-       admin moved onto another company holds no rows, and is left out. A manager's list is every company
-       (the ones that never asked his team are on it), so there a company that is not listed is kept only
-       when a row of his team stands on it. */
+       admin moved onto another company holds no rows, and is left out. The list is every company switched
+       on (the ones that never asked are on it); one that is not is kept only when a row this page was
+       handed stands on it. Build 222: the same on a sales agent's page, which until 221 counted every
+       switched-off name too, in "of N" and under "Never asked" (877 on a day 858 were on). */
     var companies = [], ids = [], open = [], waits = [], cAt = {}, used = {};
-    if (lead) got.events.forEach(function (r) { if (r.company_id) used[r.company_id] = 1; });
-    got.companies.filter(function (c) { return !c.merged_into && (!lead || c.active || used[c.id]); }).forEach(function (c, i) { companies.push(c.name); ids.push(c.id); open.push(!!c.active); waits.push(!!c.pending); cAt[c.id] = i; });
+    got.events.forEach(function (r) { if (r.company_id) used[r.company_id] = 1; });
+    got.companies.filter(function (c) { return !c.merged_into && (c.active || used[c.id]); }).forEach(function (c, i) { companies.push(c.name); ids.push(c.id); open.push(!!c.active); waits.push(!!c.pending); cAt[c.id] = i; });
     /* WHO SERVES A COMPANY (build 149). A company the admin gave to some sales agents takes entries for
        them only (the store refuses anyone else: MM_NOT_THEIR_COMPANY). A sales agent's form offers it
        only when it is his; a manager's, when it is given to one of his team (the store then checks the
