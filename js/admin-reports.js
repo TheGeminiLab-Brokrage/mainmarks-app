@@ -84,14 +84,21 @@
     function newest(a, b) { return a.on_date < b.on_date ? 1 : a.on_date > b.on_date ? -1 : (b.at_min || 0) - (a.at_min || 0); }
     function sum(list, team, who) { return A.tally(list, who, team).value; }
     var UM = null, UMl = null;
-    function unit(c) { var l = have('units') || []; if (UMl !== l) { UMl = l; UM = {}; l.forEach(function (x) { UM[x.c] = x; }); } return UM[c] || null; }
+    /* build 221: a unit that has left the sheet is read from the offers that carried it, as it was at the last send */
+    var FM = null, FMe = null;
+    function past(c) {
+      var ev = A.events() || [];
+      if (FMe !== ev) { FMe = ev; FM = {}; ev.forEach(function (e) { (Array.isArray(e.facts) ? e.facts : []).forEach(function (x) { if (x && x.c) FM[x.c] = { c: x.c, p: x.t || e.product || '', gone: true, u: { code: x.c, building: x.b || '', floor: x.f || '', area: x.a || null, listPrice: x.v || null, status: '', sellable: false } }; }); }); }
+      return FM[c] || null;
+    }
+    function unit(c) { var l = have('units') || []; if (UMl !== l) { UMl = l; UM = {}; l.forEach(function (x) { UM[x.c] = x; }); } return UM[c] || past(c); }
     function floorT(x) { var f = x.u.floor && MM.inventory.floorId(x.u.floor); return f ? (f === 'street' ? t('Street level') : MM.tx.floorShort(f, x.u.floor)) : ''; }
     function unitLine(c) { var x = unit(c); return x ? [t(x.p), floorT(x), x.u.area ? t('{n} m²', { n: x.u.area }) : ''].filter(Boolean).join(' · ') : ''; }
     function unitState(c) {
       var ev = A.events(), x = unit(c);
       if (ev.some(function (e) { return e.kind === 'contract' && e.unit_code === c; })) return ['sold', t('Contract')];
       if (ev.some(function (e) { return e.kind === 'reservation' && !e.ended && e.unit_code === c; })) return ['held', t('Reserved')];
-      return x ? (x.u.sellable ? ['free', t('Available')] : ['other', t(x.u.status || 'Not available')]) : ['gone', ''];
+      return x && !x.gone ? (x.u.sellable ? ['free', t('Available')] : ['other', t(x.u.status || 'Not available')]) : ['gone', ''];
     }
     function size(a) { a = Number(a || 0); return !a ? '' : a <= 60 ? t('Up to 60 m²') : a <= 80 ? t('61–80 m²') : a <= 100 ? t('81–100 m²') : a <= 150 ? t('101–150 m²') : t('Over 150 m²'); }
     function planT(id, d, y) { return MM.contractPlan.text(id, d, y); }

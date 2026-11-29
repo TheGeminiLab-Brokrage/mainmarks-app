@@ -800,7 +800,7 @@
     'Gone quiet: worth a call today': 'تراجع نشاطها: تستحق اتصالاً اليوم',
     'Today’s broadcasts': 'الرسائل الجماعية اليوم',
     'Done for today: {x}.': 'أنجزت مهمة اليوم: {x}.',
-    'Send an offer to all your companies {b} times a day.': 'أرسل عرضاً إلى كل شركاتك {b} مرات يومياً.',
+    'Send {b} offers to your broker groups today.': 'أرسل {b} عروض إلى مجموعات الوسطاء اليوم.',
     'How it counts': 'طريقة الحساب',
     'Companies that brought a meeting': 'شركات أثمرت اجتماعاً',
     /* build 192: Send later, the phone buzz (Quick Offer) */
@@ -1312,7 +1312,7 @@
     /* build 134: the same on a special request, and today's broadcasts against the daily target */
     'This offer was sent {n} times to the same company within ten minutes. The same unit sent again to the same company counts as one special request, even on another payment plan.': 'عدد مرات إرسال هذا العرض إلى الشركة نفسها خلال عشر دقائق: {n}. إرسال الوحدة نفسها مرة أخرى إلى الشركة نفسها يُحتسب طلباً خاصاً واحداً، حتى مع نظام سداد آخر.',
     '{a} of {b} broadcasts': '{a} من {b} رسائل جماعية',
-    'The daily target is at least {b} offers sent as a general broadcast to all the companies. An offer sent again to more chats still counts as one.': 'المستهدف اليومي: {b} عروض على الأقل تُرسل رسالةً جماعية إلى كل الشركات. والعرض الذي يُرسل مرة أخرى إلى محادثات أكثر يُحتسب مرة واحدة.',
+    'The daily target is at least {b} offers sent as a general broadcast to your broker groups. An offer sent again to more chats still counts as one.': 'المستهدف اليومي: {b} عروض على الأقل تُرسل رسالةً جماعية إلى مجموعات الوسطاء. والعرض الذي يُرسل مرة أخرى إلى محادثات أكثر يُحتسب مرة واحدة.',
     'This offer was sent once. WhatsApp takes only a few chats each time, so sending it again to more chats still counts as one broadcast.': 'أُرسل هذا العرض مرة واحدة. واتساب يقبل عدداً قليلاً من المحادثات في كل مرة، لذلك إرساله مرة أخرى إلى محادثات أكثر يبقى رسالة جماعية واحدة.',
     'This offer was sent {n} times. WhatsApp takes only a few chats each time, so one offer needs many sends. It counts as one broadcast.': 'عدد مرات إرسال هذا العرض: {n}. واتساب يقبل عدداً قليلاً من المحادثات في كل مرة، لذلك يحتاج العرض الواحد إلى الإرسال عدة مرات. ويُحتسب رسالة جماعية واحدة.',
     '{n} more in these dates.': 'و{n} أخرى في هذه التواريخ.',

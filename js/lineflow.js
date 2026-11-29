@@ -708,7 +708,7 @@
         askAudience(function (who) {
           MM.post.open({
             project: p, line: l, options: opts, all: rows, who: who, session: session, demo: demo,
-            onSent: sent(who, 'post', null, offerKey(opts.map(function (x) { return { code: x.unit.code, plan: x.plan && x.plan.id }; }))),
+            onSent: sent(who, 'post', null, offerKey(opts.map(function (x) { return { code: x.unit.code, plan: x.plan && x.plan.id }; })), opts.map(function (x) { return x.unit; })),
             kit: { handheld: handheld, canShare: canShare, shareOrTimeOut: shareOrTimeOut, saveFile: saveFile, sentWords: sentWords }
           });
         }, { postOnly: true });
@@ -1583,10 +1583,19 @@
       if (a > 0 && b > 0 && a + b === n) s += ' ' + t('As an offer PDF: {a}. As a WhatsApp post: {b}.', { a: a, b: b });
       return s;
     }
-    function sent(who, channel, u, key) {
+    /* build 221: WHAT EACH UNIT IS at the send (Muhanad, 2026-11-29: "save the floor, of course, and the size, and
+       type"). The sheet drops a unit when it is sold, and a report made later must still know its floor and size. */
+    function offerFacts(list) {
+      return (list || []).filter(function (x) { return x && x.code; }).slice(0, 12).map(function (x) {
+        var f = MM.inventory.floorId ? MM.inventory.floorId(x.floor) : '';
+        return { c: String(x.code).toUpperCase(), t: SOLD_AS[l.id] || undefined, b: x.building || undefined, f: f || x.floor || undefined,
+                 a: x.area > 0 ? x.area : undefined, v: (x.listPrice || x.finalPrice) > 0 ? (x.listPrice || x.finalPrice) : undefined };
+      });
+    }
+    function sent(who, channel, u, key, list) {
       var ref = null;
       var row = { company: who && who.audience === 'broker' ? who.company : null, propose: !!(who && who.audience === 'broker' && who.isNew), product: SOLD_AS[l.id] || null, channel: channel,
-        unit: u ? u.code : null, area: u ? u.area : null, value: u ? (u.listPrice || u.finalPrice || null) : null, key: key || null };
+        unit: u ? u.code : null, area: u ? u.area : null, value: u ? (u.listPrice || u.finalPrice || null) : null, key: key || null, units: offerFacts(u ? [u] : list) };
       /* saved: told the store's row once this send is saved (the post sheet shows its count) */
       return function (stage, saved) {
         if (!MM.auth.offerLeaving) return;

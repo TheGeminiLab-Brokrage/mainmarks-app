@@ -71,8 +71,8 @@
     { ch: L('Your companies', 'شركاتك'), sel: '.st186[data-g186="never"]', title: L('Never asked', 'لم تطلب أبداً'), text: L('Never asked you for an offer. An orientation at their office is the way in.', 'لم تطلب منك عرضاً قط. الجلسة التعريفية في مكتبها هي الخطوة الأولى.') },
     { ch: L('Your companies', 'شركاتك'), sel: '.states186', pad: 8, title: L('See the names', 'اطّلع على الأسماء'), text: L('Tap any group to see its companies. The gone quiet ones also show below it.', 'اضغط على أي مجموعة لعرض شركاتها. والشركات التي تراجع نشاطها تظهر أسفلها أيضاً.') },
 
-    { ch: L('Your day', 'يومك'), sel: '.ring186', title: L('Your broadcast target', 'مستهدف الرسائل الجماعية'), text: function () { return AR ? 'أرسل ' + goal() + ' عروض يومياً، كل يوم، إلى كل شركاتك رسالةً جماعية. يُحتسب كل عرض مرة واحدة. وكلما اخترت أياماً أكثر، زاد المستهدف معها.'
-      : 'Send ' + goal() + ' offers a day, every day, to all your companies as General broadcast. Each counts once. Pick more days and the target grows with them.'; } },
+    { ch: L('Your day', 'يومك'), sel: '.ring186', title: L('Your broadcast target', 'مستهدف الرسائل الجماعية'), text: function () { return AR ? 'أرسل ' + goal() + ' عروض يومياً، كل يوم، إلى مجموعات الوسطاء رسالةً جماعية. يُحتسب كل عرض مرة واحدة. وكلما اخترت أياماً أكثر، زاد المستهدف معها.'
+      : 'Send ' + goal() + ' offers a day, every day, to your broker groups as General broadcast. Each counts once. Pick more days and the target grows with them.'; } },
     { ch: L('Your day', 'يومك'), sel: '.path186', title: L('From request to contract', 'من الطلب إلى العقد'), text: L('How your requests became meetings, reservations and contracts. Tap a line for names.', 'كيف تحولت طلباتك إلى اجتماعات وحجوزات وعقود. اضغط على أي سطر لعرض الأسماء.') },
 
     { ch: L('Record your work', 'سجّل عملك'), sel: '#fab', round: true, pad: 6, title: L('The orange +', 'زر + البرتقالي'), text: L('Offers count by themselves. Your visits, meetings and deals: record them with +.', 'العروض تُحتسب تلقائياً. أما زياراتك واجتماعاتك وصفقاتك فسجّلها من زر +.') },

@@ -418,7 +418,9 @@
       p_unit: o.unit || null, p_area: o.area || null, p_value: o.value || null, p_sent_at: new Date().toISOString(),
       /* build 129: what the offer is (js/lineflow.js offerKey). The store joins the sends of one general
          broadcast on it; left out when the page did not say, and then nothing is joined. */
-      p_offer_key: o.key ? String(o.key).slice(0, 200) : undefined });
+      p_offer_key: o.key ? String(o.key).slice(0, 200) : undefined,
+      /* build 221: each unit's type, building, floor, size and price as they are now (js/lineflow.js offerFacts) */
+      p_units: o.units && o.units.length ? o.units : undefined });
     setQueued(q.slice(-200));
     if (!hold) flushOffers();
     return ref;
@@ -440,6 +442,8 @@
       var refusedForGood = function (x) { return !!(x.body && /MM_/.test(String(x.body.message || ''))); };
       var save = function () {
         return call('/rest/v1/rpc/mm_log_offer', { method: 'POST', body: body }).then(function (x) {
+          /* a store that does not take the units yet answers "no such function" (404): sent without them */
+          if (x.status === 404 && body.p_units) { delete body.p_units; return save(); }
           /* saved, or refused for good (the store's own code): either way it does not wait any longer */
           if (x.status === 200 || refusedForGood(x)) done(r.p_client_ref);
           var h = heard[r.p_client_ref];

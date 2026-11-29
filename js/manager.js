@@ -987,7 +987,7 @@
       var goal = ADM ? 0 : Number(((typeof CONFIG !== 'undefined' && CONFIG.salesDay) || {}).broadcasts) || 0;
       if (!goal || goal > 6) return cardIdle();
       var list = A.crew.slice().sort(function (a, b) { return a.n.broadcast - b.n.broadcast || a.n.offers - b.n.offers || a.name.localeCompare(b.name); });
-      var tip = t('The daily target is at least {b} offers sent as a general broadcast to all the companies. An offer sent again to more chats still counts as one.', { b: goal });
+      var tip = t('The daily target is at least {b} offers sent as a general broadcast to your broker groups. An offer sent again to more chats still counts as one.', { b: goal });
       return '<section class="card duty-card"><h2>' + t('Broadcasts') + ' <em><button class="why" type="button" aria-expanded="false">' + periodName() + ' · ' + t('{n} each', { n: goal }) + '</button><span class="why-tip" role="note">' + esc(tip) + '</span></em></h2>' +
         (list.length ? '<div class="rows">' + list.map(function (p) {
           var n = p.n.broadcast, dots = '', i;
@@ -1497,7 +1497,7 @@
       if (!MY || !goal) return '';
       var done = events.filter(function (e) { return e.k === 'offer' && e.c === null && e.d === 0 && e.m === ME; }).length, dots = '', i;
       for (i = 0; i < goal && goal <= 6; i++) dots += '<i' + (i < done ? ' class="on"' : '') + '></i>';
-      var tip = t('The daily target is at least {b} offers sent as a general broadcast to all the companies. An offer sent again to more chats still counts as one.', { b: goal });
+      var tip = t('The daily target is at least {b} offers sent as a general broadcast to your broker groups. An offer sent again to more chats still counts as one.', { b: goal });
       return '<div class="duty"><span>' + t('Today') + '</span><span class="dots" aria-hidden="true">' + dots + '</span>' +
         '<button class="why" type="button" aria-expanded="false">' + (done >= goal ? count(done, 'broadcast') : t('{a} of {b} broadcasts', { a: done, b: goal })) + '</button>' +
         '<span class="why-tip" role="note">' + esc(tip) + '</span></div>';
@@ -2280,10 +2280,10 @@
          every day in the dates, Fridays and Saturdays included (his word: "it count friday and satarday"). */
       var days = period.from - period.to + 1, target = goal * days, isToday = period.from === 0 && period.to === 0;
       var done = events.filter(function (e) { return e.k === 'offer' && e.c === null && e.d <= period.from && e.d >= period.to && e.m === ME; }).length, C = 2 * Math.PI * 31, k = Math.min(1, done / target);
-      var tip = t('The daily target is at least {b} offers sent as a general broadcast to all the companies. An offer sent again to more chats still counts as one.', { b: goal });
+      var tip = t('The daily target is at least {b} offers sent as a general broadcast to your broker groups. An offer sent again to more chats still counts as one.', { b: goal });
       var label = done + '/' + target, fs = label.length <= 5 ? 18 : label.length <= 7 ? 14 : 12;
       var title = isToday ? t('Today’s broadcasts') : days === 1 ? t('Broadcasts on {date}', { date: fmt(period.to) }) : t('Broadcasts in these dates');
-      var line = isToday ? (done >= goal ? t('Done for today: {x}.', { x: count(done, 'broadcast') }) : t('Send an offer to all your companies {b} times a day.', { b: goal }))
+      var line = isToday ? (done >= goal ? t('Done for today: {x}.', { x: count(done, 'broadcast') }) : t('Send {b} offers to your broker groups today.', { b: goal }))
         : done >= target ? t('Target reached: {x}.', { x: count(done, 'broadcast') })
         : t('Target: {g} a day, every day: {b} for these dates.', { g: goal, b: target });
       return '<section class="card ring186"><svg viewBox="0 0 76 76" aria-hidden="true"><circle cx="38" cy="38" r="31" fill="none" stroke="rgba(247,149,30,.18)" stroke-width="10"/>' +
