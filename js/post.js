@@ -357,8 +357,12 @@
         ctx.fillStyle = TEXT; ctx.fillRect(PAD, yHead, IW, 2); ctx.fillRect(PAD, yHead + HEADH, IW, 2);
         ctx.font = (AR_PIC ? '600 27px ' : '600 25px ') + F; ctx.textBaseline = 'alphabetic';
         ctx.textAlign = 'left';
+        /* build 225: the slogan stays English in both languages, so it is written left to right. Written right to
+           left in the Arabic picture, its slash jumped to the front: "/ 1ST MARK". */
+        if ('direction' in ctx) ctx.direction = 'ltr';
         ctx.fillText(W8.mark1, PAD, yHead + 50);
         ctx.fillText(W8.mark2, PAD, yHead + 86);
+        if (AR_PIC && 'direction' in ctx) ctx.direction = 'rtl';
         ctx.textAlign = 'right';
         ctx.fillText(W8.street, W - PAD, yHead + 68);
         ctx.textAlign = 'left';
