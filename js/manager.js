@@ -1217,7 +1217,8 @@
       var top = A.people.filter(function (p) { return !A.single || p.n.offers; }).slice(0, 3);
       return '<section class="card"><h2>' + (A.single ? t('Most active') : t('Your sales agents')) + ' <em>' + t('tap a name') + '</em></h2>' + (top.length ? '<div class="rows">' + top.map(personRow).join('') + '</div>' : '') + '<button class="go' + (top.length ? '' : ' first') + '" type="button" data-tab="team"><span>' + t('See all sales agents') + '</span><b>' + A.people.length + '</b></button></section>';
     }
-    function cardTeam() { return '<section class="card"><h2>' + t('Your sales agents') + ' <em>' + t('tap a name') + '</em></h2>' + (A.people.length ? '<div class="rows">' + A.people.map(personRow).join('') + '</div>' : noTeam(true)) + '</section>'; }
+    function cardTeam() { return '<section class="card"><h2>' + t('Your sales agents') + ' <em>' + t('tap a name') + '</em></h2>' + (A.people.length ? '<div class="rows">' + A.people.map(personRow).join('') + '</div>' : noTeam(true)) +
+      /* build 230 */ (A.people.length > 1 ? '<button class="btn ghost cmp230" type="button" data-cmp="">' + t('Compare sales agents') + '</button>' : '') + '</section>'; }
     /* build 135, on the store: a manager the admin has not yet set as a team's manager is handed no
        team by the database. The page says so plainly, and says who puts it right. */
     function noTeam(bare) {
@@ -2328,15 +2329,14 @@
         var n = A.tot;
         return head(t('Team')) + cardTeamSales() + cardWeek() + cardTeam() + cardSentLink() + cardDeals() + cardFeed();
       },
+      /* build 230 (Muhanad, 7 Dec 2026: "calmer Analysis tab"): two doors, not twelve rows and one per sales agent.
+         Make a report holds every report the rows offered (ABOUT); Compare puts sales agents side by side. */
       analysis: function () {
-        var n = A.tot;
-        var files = [['state:active', t('Active companies'), count(count4.active, 'company')], ['state:quiet', t('Gone quiet'), count(count4.quiet, 'company')], ['state:inactive', t('Inactive'), count(count4.inactive, 'company')], ['state:never', t('Never asked'), count(count4.never, 'company')],
-          ['effective', t('Effective'), t('{x} with a meeting', { x: count(A.effective, 'company') })], ['nomeet', t('Many requests, no meeting'), count(noMeetCount(), 'company')],
-          ['deals', t('Reservations and contracts'), count(n.reservation, 'reservation') + ' · ' + count(n.contract, 'contract')], ['cancels', t('Cancelled reservations'), t('{n} in these dates, with the reason', { n: n.cancel })], ['movement', t('Movement'), A.move ? t('{a} up, {b} down', { a: moveCount(A.move.up), b: moveCount(A.move.down) }) : A.single ? t('Choose a week or more') : t('Choose a shorter time')],   /* build 146: "Last 12 weeks" is more than a week; it is too long to look back from */ ['visits', t('Orientations and workshops'), count(n.orientation, 'orientation') + ' · ' + count(n.workshop, 'workshop')], ['fresh', t('New companies'), count(A.fresh.length, 'company')],
-          ['team', t('Whole team'), t('Every list in one report')]];
         return head(t('Quick analysis')) +
-          '<section class="card"><h2>' + t('Download') + ' <em>' + periodName() + '</em></h2>' + files.map(function (f) { return dlRow(f[0], f[1], f[2]); }).join('') + '</section>' +
-          '<section class="card"><h2>' + t('Each sales agent') + ' <em>' + t('one file each') + '</em></h2>' + A.people.map(function (p) { return dlRow('person:' + p.id, esc(p.name), count(p.n.offers, 'offer') + ' · ' + count(p.n.meeting, 'meeting') + ' · ' + count(p.n.reservation, 'reservation') + ' · ' + count(p.n.contract, 'contract')); }).join('') + '</section>';
+          '<section class="card door230"><h2>' + (ADM ? t('Team reports') : t('Make a report')) + ' <em>' + periodName() + '</em></h2><p class="note">' + t('Choose what it is about and what it holds. You see it before the file is made.') + '</p>' +
+            '<button class="btn" type="button" data-rp="team">' + svg('dl') + (ADM ? t('Make a team report') : t('Make a report')) + '</button></section>' +
+          (A.people.length > 1 ? '<section class="card door230"><h2>' + t('Compare sales agents') + '</h2><p class="note">' + t('Two to four side by side: sales, active and effective companies, and the work behind them.') + '</p>' +
+            '<button class="btn ghost" type="button" data-cmp="">' + t('Compare sales agents') + '</button></section>' : '');
       },
       profile: function () {
         if (MY) return profileMy();
@@ -2482,6 +2482,7 @@
         '<p class="sec">' + (!cols ? t('Each week · 12 weeks') : (cols[0].day ? t('Each day') : t('Each week')) + ' · ' + spanName(cols)) + ' <em>' + t('swipe, or tap a name') + '</em></p>' + personDeck(id) +
         (comps.length ? '<p class="sec">' + t('Companies in these dates') + '</p><div class="who">' + comps.slice(0, 6).map(function (x) { return '<div><span>' + esc(x.c.name) + ' <small>' + (x.m ? '· ' + count(x.m, 'meeting') : '') + '</small></span><b>' + x.n + '</b></div>'; }).join('') + (comps.length > 6 ? '<div><small>' + t('{n} more in the download.', { n: comps.length - 6 }) + '</small></div>' : '') + '</div>' : '') +
         (mine.length ? '<p class="sec">' + t('Latest activity') + '</p>' + feed(mine.slice().sort(newest).slice(0, 6), false) : '') +
+        (A.people.length > 1 ? '<button class="btn ghost" type="button" data-cmp="' + id + '">' + t('Compare {name} with others', { name: esc(p.name.split(' ')[0]) }) + '</button>' : '') +   /* build 230 */
         dlBtn('person:' + id, t('Download {name}’s activity', { name: esc(p.name.split(' ')[0]) })));
       pdInit();
     }
@@ -2880,6 +2881,7 @@
       if (kind === 'effective' || kind === 'nomeet' || kind === 'fresh') return [TABN.companies, chipName(kind)];
       if (kind === 'deals' || kind === 'cancels') return [TABN.team, t('Reservations, contracts, cancellations')];
       if (kind === 'team') return [TABN.analysis, t('Whole team')];
+      if (kind === 'cmp') return [TABN.team, t('Compare sales agents')];
       if (kind === 'person') { p = A.people.filter(function (x) { return x.id === +arg; })[0]; return p ? [TABN.team, p.name] : [TABN.team]; }
       if (kind === 'company') { c = book[+arg]; return c ? [TABN.companies, c.name] : [TABN.companies]; }
       if (kind === 'movement') return [TABN.home, t('Movement')];
@@ -2946,6 +2948,24 @@
         secs.push(secLog(mine, t('Activity')));
         return makeReport(p.name, t('Sales agent'), t('{name} sent {a} to {b} and {c} in these dates.', { name: p.name, a: count(p.n.special, 'special'), b: count(p.companies, 'company'), c: count(p.n.broadcast, 'broadcast') }),
           [[t('Special requests'), p.n.special], [t('Broadcasts'), p.n.broadcast], [t('Companies'), p.companies], [t('Meetings'), p.n.meeting], [t('Reservations'), p.n.reservation], [t('Contracts'), p.n.contract], [t('Cancelled reservations'), p.n.cancel], [t('Sales, EGP'), p.n.value, 'money']], secs, funnelChart(p.n));
+      }
+      /* build 230: sales agents side by side, the figures chosen in the pop-up (cmp:<ids joined by .>:<all|res|co|work>) */
+      if (kind === 'cmp') {
+        var cp = arg.split(':'), ppl = cmpPeople(cp[0].split('.').map(Number)), F = ppl.map(cmpFig), ms = cmpMs(cp[1] || 'all');
+        if (ppl.length < 2) return null;
+        name = t('Sales agents compared');
+        var lead = cmpLead(ppl, F, ms), colour = function (i) { return CC[i % CC.length]; };
+        var GRP = { res: t('Results'), co: t('Companies'), work: t('Activity') }, secs = [];
+        ['res', 'co', 'work'].forEach(function (g) {
+          var gm = ms.filter(function (m) { return m[2] === g; });
+          if (!gm.length) return;
+          secs.push({ kicker: t('Compare'), title: GRP[g], text: [t('Each sales agent’s own figures in these dates; a split contract is half to each. Active companies are as of today.')], notes: [],
+            charts: gm.filter(function (m) { return m[0] !== 'ratio'; }).slice(0, 2).map(function (m) { return { type: 'hbar', keepZero: true, title: m[1], fmt: m[0] === 'sales' ? money : undefined, rows: ppl.map(function (p, i) { return [p.name, F[i][m[0]] || 0, '', colour(i)]; }) }; }),
+            tables: [{ title: GRP[g], cols: [{ h: t('Sales agent'), w: 24 }].concat(gm.map(function (m) { return { h: m[1], w: 14, type: m[0] === 'sales' ? 'money' : m[0] === 'ratio' ? undefined : 'int' }; })),
+              rows: ppl.map(function (p, i) { return [p.name].concat(gm.map(function (m) { var v = F[i][m[0]]; return m[0] === 'ratio' ? (v === null ? '' : String(Math.round(v * 10) / 10)) : v; })); }) }] });
+        });
+        return makeReport(name, t('Sales agents'), lead, ppl.map(function (p, i) { return [t('{name} · special requests', { name: p.name }), F[i].special]; }), secs,
+          { type: 'hbar', keepZero: true, title: t('Special requests'), rows: ppl.map(function (p, i) { return [p.name, F[i].special, '', colour(i)]; }) });
       }
       if (kind === 'company') {
         c = book[+arg]; if (!c) return null;
@@ -3020,7 +3040,7 @@
       return false;
     }
     function download(key, as, btn) {
-      var rep = describe(key);
+      var rep = key === 'rp' ? rpReport() : describe(key);   /* build 230: the chooser's report, as it is on screen */
       if (!rep) return;
       if (ADM) { H.make(rep, as, btn, { from: iso(period.from), to: iso(period.to) }); return; }
       var file = 'Main Marks - Team Pulse - ' + String(rep.title).replace(/[\\\/:*?"<>|]/g, ' ').trim() + ' - ' + iso(period.from) + (period.from === period.to ? '' : ' to ' + iso(period.to)) + (B.demo ? ' - DEMO.' : '.');
@@ -3036,6 +3056,138 @@
     }
     /* for checks: the description and the file, without a click */
     if (!ADM) MM.managerReports = { describe: describe, pdfBlob: pdfBlob };
+
+    /* ---- BUILD 230: COMPARE SALES AGENTS, AND MAKE A REPORT -------------------------------------------
+       Muhanad, 7 Dec 2026, manager round 1: "compare agents pop-up" and "calmer Analysis tab". Page 00, rule 12:
+       the user chooses what a report holds (who against whom, which dates, which figures) in a glass pop-up and
+       sees it before the file is made. The compare design is the one in his 29 Nov mock: up to four sales agents,
+       each in a colour, one sentence saying who leads on what, then the figures side by side.
+
+       BOTH READ A, the page's own figures for its dates, so the pop-up says what the page says; a date chosen in
+       the pop-up is the page's date as well. A split contract is half its value to each (tally). The sales agents
+       are this page's own (A.people): a manager compares only his team, the database decides the rest.
+       Every report the old Analysis list offered is still one of the choices of "Make a report". */
+    var CC = ['#F7951E', '#2FBF8F', '#7FB2FF', '#F2C037'], POP = null, CMP = { ids: [], what: 'all' }, RP = { key: 'team', who: null, off: {} };
+    /* his three measures first (page 02, Q4: sales, active companies, effective companies), then the work behind them */
+    var MS = [['sales', t('Sales, EGP'), 'res'], ['contract', t('Contracts'), 'res'], ['reservation', t('Reservations'), 'res'],
+      ['active', t('Active companies today'), 'co'], ['eff', t('Effective companies'), 'co'], ['companies', t('Companies that asked'), 'co'], ['fresh', t('New companies'), 'co'],
+      ['special', t('Special requests'), 'work'], ['meeting', t('Meetings'), 'work'], ['ratio', t('Requests for one meeting'), 'work', true], ['orientation', t('Orientations'), 'work'], ['workshop', t('Workshops'), 'work'], ['broadcast', t('Broadcasts'), 'work']];
+    var CWH = [['all', t('All')], ['res', t('Results')], ['co', t('Companies')], ['work', t('Activity')]];
+    function cmpMs(what) { return MS.filter(function (m) { return what === 'all' || m[2] === what; }); }
+    function cmpFig(p) {
+      var mine = A.list.filter(function (e) { return e.m === p.id || e.m2 === p.id; }), n = p.n, by = opened();
+      /* active with this sales agent: asked him for an offer in the last two weeks (the app's active rule), as of today */
+      var act = distinct(events.filter(function (e) { return !e.wait && e.k === 'offer' && e.c !== null && e.m === p.id && e.d < 14; }), 'c').length;
+      return { sales: n.value, contract: n.contract, reservation: n.reservation, active: act, eff: distinct(mine.filter(function (e) { return e.k === 'meeting'; }), 'c').length,
+        companies: p.companies, fresh: (by[p.id] || []).length, special: n.special, meeting: n.meeting, ratio: n.meeting ? n.special / n.meeting : null,
+        orientation: n.orientation, workshop: n.workshop, broadcast: n.broadcast };
+    }
+    function cmpShow(k, v) { return v === null ? '–' : k === 'sales' ? money(v) : k === 'ratio' ? String(Math.round(v * 10) / 10) : String(v); }
+    function cmpPeople(ids) { return ids.map(function (id) { return A.people.filter(function (x) { return x.id === id; })[0]; }).filter(Boolean); }
+    function firstName(p) { var w = String(p.name).trim().split(' ').filter(Boolean); return w.length > 1 && (w[0].length <= 3 || /^(abd|abdel|abu|el|al)$/i.test(w[0])) ? w[0] + ' ' + w[1] : w[0]; }
+    /* who is ahead on each figure: one clear best, never a tie and never all nothing */
+    function cmpLead(ppl, F, ms) {
+      var wins = ppl.map(function () { return []; });
+      ms.forEach(function (m) {
+        var best = null, at = -1, tie = false;
+        F.forEach(function (f, i) { var v = f[m[0]]; if (v === null) return; if (best === null || (m[3] ? v < best : v > best)) { best = v; at = i; tie = false; } else if (v === best) tie = true; });
+        if (at >= 0 && !tie && (m[3] || best > 0)) { wins[at].push((m[0] === 'sales' ? t('Sales') : m[1]).toLowerCase()); m.win = at; } else m.win = -1;
+      });
+      var said = ppl.map(function (p, i) {
+        if (!wins[i].length) return '';
+        var w = wins[i].slice(0, 2).join(t(' and '));   /* two at most: the bars say the rest */
+        return t('{name} leads on {what}.', { name: firstName(p), what: w });
+      }).filter(Boolean);
+      return said.length ? said.join(' ') : t('Level on every figure in these dates.');
+    }
+    function dateChips(attr) {
+      return '<div class="chips slide" role="group" aria-label="' + esc(t('Dates')) + '">' + PERIODS.filter(function (p) { return p[0] !== 'c' || period.key === 'c'; }).map(function (p) {
+        return '<button class="chip" type="button" ' + attr + '="' + p[0] + '" aria-pressed="' + (period.key === p[0]) + '">' + (p[0] === 'c' ? periodName() : p[1]) + '</button>'; }).join('') + '</div>';
+    }
+    function cmpBody() {
+      var ppl = cmpPeople(CMP.ids), F = ppl.map(cmpFig), ms = cmpMs(CMP.what), say = ppl.length < 2 ? t('Choose at least two.') : cmpLead(ppl, F, ms), body = '';
+      var pick = A.people.map(function (p) { var i = CMP.ids.indexOf(p.id); return '<button class="chip' + (i >= 0 ? ' on230' : '') + '" type="button" data-cmpid="' + p.id + '" aria-pressed="' + (i >= 0) + '"' + (i >= 0 ? ' style="--c:' + CC[i] + '"' : '') + '>' + (i >= 0 ? '<i class="dot" style="background:' + CC[i] + '"></i>' : '') + esc(p.name) + '</button>'; }).join('');
+      if (ppl.length === 2) {
+        body = '<div class="vs230"><div class="vs-h">' + ppl.map(function (p, i) { return '<b style="color:' + CC[i] + '">' + esc(firstName(p)) + '</b>'; }).join('') + '</div>' + ms.map(function (m) {
+          var a = F[0][m[0]], b = F[1][m[0]], mx = Math.max(a || 0, b || 0) || 1;
+          return '<div class="vs-r"><span class="vs-l">' + m[1] + '</span><div class="vs-two">' + [a, b].map(function (v, i) {
+            return '<div><b' + (m.win === i ? ' class="lead230"' : '') + '>' + cmpShow(m[0], v) + '</b><i style="width:' + Math.max(3, (v || 0) / mx * 100) + '%;background:' + CC[i] + '"></i></div>'; }).join('') + '</div></div>';
+        }).join('') + '</div>';
+      } else if (ppl.length > 2) {
+        body = '<div class="vs230">' + ms.map(function (m) {
+          var mx = Math.max.apply(null, F.map(function (f) { return f[m[0]] || 0; })) || 1;
+          return '<div class="vs-r"><span class="vs-l">' + m[1] + '</span>' + ppl.map(function (p, i) {
+            return '<div class="vs-hb"><span>' + esc(firstName(p)) + '</span><i style="width:' + Math.max(3, (F[i][m[0]] || 0) / mx * 100) + '%;background:' + CC[i] + '"></i><b' + (m.win === i ? ' class="lead230"' : '') + '>' + cmpShow(m[0], F[i][m[0]]) + '</b></div>'; }).join('') + '</div>';
+        }).join('') + '</div>';
+      }
+      return '<div><h3>' + t('Compare sales agents') + '</h3><p class="role">' + rangeText() + '</p></div>' +
+        '<p class="sec">' + t('Who') + ' <em>' + t('{a} of {b}', { a: ppl.length, b: 4 }) + '</em></p><div class="chips pick230">' + pick + '</div>' +
+        '<p class="sec">' + t('Dates') + '</p>' + dateChips('data-popr') +
+        '<div class="seg230" role="group" aria-label="' + esc(t('Figures')) + '">' + CWH.map(function (w) { return '<button type="button" data-cmpw="' + w[0] + '" aria-pressed="' + (CMP.what === w[0]) + '">' + w[1] + '</button>'; }).join('') + '</div>' +
+        '<p class="say230" aria-live="polite">' + say + '</p>' + body +
+        (ppl.length > 1 ? '<p class="note">' + t('Each sales agent’s own figures in these dates; a split contract is half to each. Active companies are as of today.') + '</p>' + dlBtn('cmp:' + CMP.ids.join('.') + ':' + CMP.what, t('Make the report')) : '');
+    }
+    /* the chooser: what the report is about, its dates, which of its pages it holds; what it says, before the file */
+    var ABOUT = [['team', t('Whole team')], ['person', t('One sales agent')], ['state:active', t('Active companies')], ['state:quiet', t('Gone quiet')], ['state:inactive', t('Inactive')], ['state:never', t('Never asked')],
+      ['effective', t('Effective')], ['nomeet', t('Many requests, no meeting')], ['fresh', t('New companies')], ['movement', t('Movement')], ['visits', t('Orientations and workshops')],
+      ['deals', t('Reservations and contracts')], ['cancels', t('Cancelled reservations')]];
+    function rpKey() { return RP.key === 'person' ? (RP.who === null ? null : 'person:' + RP.who) : RP.key; }
+    /* the report without the pages switched off; its tables and notes follow its pages, as makeReport makes them */
+    function rpReport() {
+      var key = rpKey(), rep = key ? describe(key) : null, keep;
+      if (!rep) return null;
+      keep = rep.sections.filter(function (s, i) { return !RP.off[i]; });
+      if (keep.length === rep.sections.length) return rep;
+      rep.sections = keep; rep.tables = []; rep.notes = rep.answer ? [rep.answer] : [];
+      keep.forEach(function (s) { (s.notes || []).forEach(function (x) { rep.notes.push(x); }); (s.tables || []).forEach(function (tb) { if (!tb.pdfOnly) rep.tables.push(tb); }); });
+      return rep;
+    }
+    function tileVal(x) { return x[2] === 'money' ? money(x[1]) : x[2] === 'text' ? esc(x[1]) : String(x[1]); }
+    function tileName(x) { return x[2] === 'money' && x[0] === t('Sales, EGP') ? t('Sales') : x[0]; }
+    function rpBody() {
+      var key = rpKey(), all = key ? describe(key) : null, rep = rpReport();
+      var about = ABOUT.map(function (a) { return '<button class="chip" type="button" data-rpk="' + a[0] + '" aria-pressed="' + (RP.key === a[0]) + '">' + a[1] + '</button>'; }).join('');
+      var who = RP.key === 'person' ? '<p class="sec">' + t('Which sales agent') + '</p><div class="chips pick230">' + A.people.map(function (p) { return '<button class="chip" type="button" data-rpw="' + p.id + '" aria-pressed="' + (RP.who === p.id) + '">' + esc(p.name) + '</button>'; }).join('') + '</div>' : '';
+      var shown = !key ? '<p class="say230">' + t('Choose a sales agent.') + '</p>'
+        : !all ? '<p class="say230">' + (RP.key === 'movement' ? t('Choose a week or more') : t('Nothing in these dates.')) + '</p>'
+        : '<p class="say230">' + esc(all.answer || '') + '</p><div class="kv">' + (all.summary || []).slice(0, 6).map(function (x) { return '<div><b>' + tileVal(x) + '</b><span>' + esc(tileName(x)) + '</span></div>'; }).join('') + '</div>' +
+          (all.sections.length > 1 ? '<p class="sec">' + t('What it holds') + ' <em>' + t('{a} of {b} pages', { a: rep.sections.length, b: all.sections.length }) + '</em></p><div class="rows230">' + all.sections.map(function (s, i) {
+            return '<button class="pg230" type="button" data-rps="' + i + '" aria-pressed="' + !RP.off[i] + '"><i aria-hidden="true"></i>' + esc(s.title) + '</button>'; }).join('') + '</div>' : '') +
+          dlBtn('rp', t('Make the report'));
+      return '<div><h3>' + t('Make a report') + '</h3><p class="role">' + rangeText() + '</p></div>' +
+        '<p class="sec">' + t('About') + '</p><div class="chips">' + about + '</div>' + who +
+        '<p class="sec">' + t('Dates') + '</p>' + dateChips('data-popr') + shown;
+    }
+    function popPaint() { var box = $('pop230'); if (box) box.innerHTML = POP === 'cmp' ? cmpBody() : rpBody(); }
+    function openCmp(id) {
+      var ids = A.people.map(function (p) { return p.id; });
+      CMP.ids = id === undefined || id === null || ids.indexOf(id) < 0 ? ids.slice(0, 2) : [id].concat(ids.filter(function (x) { return x !== id; }).slice(0, 1));
+      POP = 'cmp'; showSheet('<div id="pop230" class="pop230">' + cmpBody() + '</div>');
+    }
+    function openRp(key) { RP.key = key || RP.key; RP.off = {}; POP = 'rp'; showSheet('<div id="pop230" class="pop230">' + rpBody() + '</div>'); }
+    /* a tap inside either pop-up; true when it was one */
+    function popTap(x) {
+      var d = x.dataset;
+      if (d.cmpid !== undefined) {
+        var id = +d.cmpid, i = CMP.ids.indexOf(id);
+        if (i >= 0) CMP.ids.splice(i, 1); else if (CMP.ids.length >= 4) { toast(t('Four at most. Take one off first.')); return true; } else CMP.ids.push(id);
+      } else if (d.cmpw) CMP.what = d.cmpw;
+      else if (d.rpk) { RP.key = d.rpk; RP.off = {}; if (RP.key === 'person' && RP.who === null && A.people.length === 1) RP.who = A.people[0].id; }
+      else if (d.rpw !== undefined) { RP.who = +d.rpw; RP.off = {}; }
+      else if (d.rps !== undefined) {
+        var all = describe(rpKey()), on = all ? all.sections.filter(function (s, j) { return !RP.off[j]; }).length : 0;
+        if (RP.off[d.rps]) delete RP.off[d.rps]; else if (on > 1) RP.off[d.rps] = true; else { toast(t('A report keeps at least one page.')); return true; }
+      } else if (d.popr) {
+        if (d.popr === 'c' || d.popr === period.key) return true;
+        var P = PERIODS.filter(function (p) { return p[0] === d.popr; })[0];
+        period.key = P[0]; period.from = P[2]; period.to = P[3]; menuOpen = false; RP.off = {};
+        compute(); draw(true);
+      } else return false;
+      var y = $('sheet') ? $('sheet').scrollTop : 0;
+      popPaint();
+      if ($('sheet')) $('sheet').scrollTop = y;
+      return true;
+    }
 
     /* ---- CUSTOM DATES IN A GLASS CALENDAR (build 190; Muhanad, 2026-11-20: "when the user click on it a
        glassy calender pop up opens and he can select the dates"). A month at a time, the week from Saturday
@@ -3122,6 +3274,10 @@
       var why = e.target.closest('.why');
       [].forEach.call(document.querySelectorAll('.why[aria-expanded="true"]'), function (b) { if (b !== why) b.setAttribute('aria-expanded', 'false'); });
       if (why) { why.setAttribute('aria-expanded', why.getAttribute('aria-expanded') === 'true' ? 'false' : 'true'); return true; }
+      /* build 230: the compare and report pop-ups */
+      if ((x = e.target.closest('[data-cmpid],[data-cmpw],[data-rpk],[data-rpw],[data-rps],[data-popr]')) && popTap(x)) return true;
+      if ((x = hit('data-cmp'))) { openCmp(x.dataset.cmp === '' ? null : +x.dataset.cmp); return true; }
+      if ((x = hit('data-rp'))) { openRp(x.dataset.rp); return true; }
       if ((x = hit('data-corr'))) { closeGlass(); openCorr(x.dataset.corr); }
       else if ((x = hit('data-e'))) { closeGlass(); H.entry(x.dataset.e); }
       else if ((x = hit('data-dl'))) download(x.dataset.dl, x.dataset.as || 'pdf', x);
@@ -3203,6 +3359,11 @@
       var why = e.target.closest('.why');
       [].forEach.call(document.querySelectorAll('.why[aria-expanded="true"]'), function (b) { if (b !== why) b.setAttribute('aria-expanded', 'false'); });
       if (why) { why.setAttribute('aria-expanded', why.getAttribute('aria-expanded') === 'true' ? 'false' : 'true'); return; }
+      /* build 230: the compare and report pop-ups */
+      var pz = e.target.closest('[data-cmpid],[data-cmpw],[data-rpk],[data-rpw],[data-rps],[data-popr]');
+      if (pz && popTap(pz)) return;
+      if (hit('data-cmp')) { openCmp(hit('data-cmp').dataset.cmp === '' ? null : +hit('data-cmp').dataset.cmp); return; }
+      if (hit('data-rp')) { openRp(hit('data-rp').dataset.rp); return; }
       var d = hit('data-dl'), c = hit('data-c'), m = hit('data-m'), f = hit('data-f'), r = hit('data-r'), g = hit('data-go'), k = hit('data-k'), l = hit('data-lang');
       if (hit('data-g186')) openGroup186(hit('data-g186').dataset.g186);
       else if (e.target.closest('#when, .dates186')) { menuOpen = !menuOpen; draw(true); }

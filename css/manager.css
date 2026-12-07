@@ -1245,3 +1245,47 @@ body.adm-page .card.rp .row .sub { overflow-wrap: anywhere; }
   .adm-page .scr > .adm-scope, .adm-page .scr > .adm-dates, .adm-page .scr > .stats { grid-column: 1 / -1; }
 }
 .adm-hl > .adm-k { margin: 0; }
+
+/* ---- build 230: Compare sales agents, and Make a report (js/manager.js, POP). Muhanad, 7 Dec 2026: manager
+   round 1. The look of his 29 Nov mock: chips to choose, one sentence, the figures side by side in shaded rows,
+   each sales agent in his own colour. A long list of names scrolls in its own window. */
+.pop230 { display: grid; gap: 12px; }
+.pop230 .sec em { font-style: normal; font-weight: 600; letter-spacing: .04em; text-transform: none; }
+.pick230 { max-height: 168px; overflow-y: auto; scrollbar-width: thin; }
+.pick230 .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; margin-inline-end: 6px; vertical-align: middle; }
+.seg230 { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; border: 1px solid var(--edge); border-radius: 12px; padding: 3px; }
+.seg230 button { all: unset; box-sizing: border-box; cursor: pointer; text-align: center; min-height: 38px; border-radius: 9px; font-size: 12.5px; font-weight: 700; color: var(--mut); }
+.seg230 button[aria-pressed="true"] { background: var(--ink); color: #000; }
+.seg230 button:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
+.say230 { margin: 0; font-size: 17px; font-weight: 700; line-height: 1.35; }
+.vs230 { display: grid; gap: 3px; }
+.vs-h { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; font-size: 15px; font-weight: 800; padding: 0 12px 4px; }
+.vs-h b:first-child { text-align: end; }
+.vs-r { border-radius: 12px; padding: 10px 12px; background: rgba(255, 255, 255, .03); display: grid; gap: 6px; }
+.vs-r:nth-of-type(even) { background: rgba(255, 255, 255, .075); }
+.vs-l { font-size: 11.5px; font-weight: 700; color: var(--mut); text-align: center; }
+.vs-two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: center; }
+.vs-two > div:first-child { text-align: end; }
+.vs-two > div:first-child i { margin-inline-start: auto; }
+.vs-two b, .vs-hb b { font-size: 18px; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--mut); }
+.vs230 b.lead230 { color: var(--ink); }
+.vs-two i, .vs-hb i { display: block; height: 6px; border-radius: 3px; margin-top: 4px; }
+.vs-r .vs-l + .vs-hb { margin-top: 2px; }
+.vs-hb { display: grid; grid-template-columns: minmax(0, 84px) 1fr auto; gap: 8px; align-items: center; font-size: 12.5px; }
+.vs-hb span { overflow-wrap: anywhere; }
+.vs-hb i { margin-top: 0; }
+.vs-hb b { font-size: 14px; }
+.vs-r:has(.vs-hb) .vs-l { text-align: start; }
+.door230 { display: grid; gap: 10px; }
+.cmp230 { margin-top: 10px; }
+.pop230 .chip.on230[aria-pressed="true"] { background: rgba(255, 255, 255, .08); border-color: var(--c); color: var(--ink); }
+.pop230 .chip.on230 .dot { background: var(--c) !important; }
+.seg230 button[aria-pressed="true"] { background: var(--acc); color: #000; }
+.rows230 { display: grid; gap: 3px; max-height: 264px; overflow-y: auto; scrollbar-width: thin; }
+.pg230 { all: unset; box-sizing: border-box; cursor: pointer; display: flex; gap: 10px; align-items: center; min-height: 44px; padding: 8px 12px; border-radius: 12px; background: rgba(255, 255, 255, .03); font-size: 13.5px; font-weight: 600; color: var(--ink); }
+.pg230:nth-child(even) { background: rgba(255, 255, 255, .075); }
+.pg230 i { width: 18px; height: 18px; border-radius: 6px; border: 1.5px solid var(--edge); flex: none; display: grid; place-items: center; font-style: normal; }
+.pg230[aria-pressed="true"] i { background: var(--ink); border-color: var(--ink); }
+.pg230[aria-pressed="true"] i::after { content: '✓'; color: #000; font-size: 12px; font-weight: 800; line-height: 1; }
+.pg230[aria-pressed="false"] { color: var(--mut); }
+.pg230:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }

@@ -2120,7 +2120,34 @@
     'A saved plan cannot be removed. End it instead.': 'لا يمكن حذف نظام محفوظ. أنهِه بدلاً من ذلك.',
     'Only the admin can change the payment plans.': 'المسؤول وحده يمكنه تغيير أنظمة السداد.',
     'The plans could not be saved. Try again.': 'تعذر حفظ الأنظمة. حاول مرة أخرى.',
-    '1 meeting': 'اجتماع واحد', '1 reservation': 'حجز واحد', '1 request': 'طلب واحد', '{n} requests': 'الطلبات {n}'
+    '1 meeting': 'اجتماع واحد', '1 reservation': 'حجز واحد', '1 request': 'طلب واحد', '{n} requests': 'الطلبات {n}',
+    /* build 230: Compare sales agents, and Make a report (js/manager.js) */
+    'Compare sales agents': 'مقارنة مندوبي المبيعات',
+    'Choose what it is about and what it holds. You see it before the file is made.': 'اختر موضوع التقرير وما يحتويه، وشاهده قبل إعداد الملف.',
+    'Two to four side by side: sales, active and effective companies, and the work behind them.': 'من اثنين إلى أربعة جنباً إلى جنب: المبيعات والشركات النشطة والفعّالة، والعمل وراءها.',
+    'Compare {name} with others': 'قارن {name} بغيره',
+    'Sales agents compared': 'مقارنة مندوبي المبيعات',
+    'Compare': 'مقارنة',
+    'Each sales agent’s own figures in these dates; a split contract is half to each. Active companies are as of today.': 'أرقام كل مندوب مبيعات في هذه التواريخ، والعقد المشترك نصفه لكل منهما. الشركات النشطة كما هي اليوم.',
+    '{name} · special requests': '{name} · الطلبات الخاصة',
+    'Active companies today': 'الشركات النشطة اليوم',
+    'Requests for one meeting': 'طلبات لكل اجتماع',
+    '{name} leads on {what}.': '{name} في المقدمة في {what}.',
+    'Level on every figure in these dates.': 'متساوون في كل الأرقام في هذه التواريخ.',
+    'Choose at least two.': 'اختر اثنين على الأقل.',
+    'Who': 'المندوبون',
+    'Figures': 'الأرقام',
+    'Make the report': 'أعدّ التقرير',
+    'One sales agent': 'مندوب مبيعات واحد',
+    'Which sales agent': 'أي مندوب مبيعات',
+    'Choose a sales agent.': 'اختر مندوب مبيعات.',
+    'What it holds': 'ما يحتويه',
+    '{a} of {b} pages': '{a} من {b} صفحات',
+    'About': 'الموضوع',
+    'Four at most. Take one off first.': 'أربعة على الأكثر. أزل واحداً أولاً.',
+    'A report keeps at least one page.': 'يبقى في التقرير صفحة واحدة على الأقل.',
+    'Team reports': 'تقارير الفريق',
+    'Make a team report': 'إعداد تقرير الفريق'
   };
 
   /* ---- the sheet's words and config values --------------------------- */
