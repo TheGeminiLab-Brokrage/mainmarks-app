@@ -943,6 +943,7 @@
        its page with the same mark its card wears; its accent colours the
        slash, as on the card */
     page.style.setProperty('--l-accent', l.accent);
+    page.setAttribute('data-line', l.id);   /* build 228: lets a line wear its own highlight colour (Commercial: Moray orange) */
     var mark = (!(l.visual && l.visual.logo) && l.mark) ? lineMark(l) : null;
     if (mark) mark.classList.add('q-mark');
     MM.lineFlow({ page: page, project: p, line: l, session: session, mark: mark });

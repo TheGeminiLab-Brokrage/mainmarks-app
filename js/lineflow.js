@@ -170,7 +170,7 @@
     base.className = 'q-img q-base';
     base.alt = t('{p} at night — {l}', { p: p.name, l: t(l.name) });
     base.draggable = false;
-    base.src = p.aerial.img;
+    base.src = p.aerial.rest || p.aerial.img;   /* build 228: the same grey, no-light night as the chooser */
     canvas.appendChild(base);
     hero.appendChild(canvas);
     s1.appendChild(hero);
@@ -275,7 +275,10 @@
          its TYPE = this card's own lit picture (Offices: floors 1-3; The Fourth: the 4th floor; Commercial: the
                     shops; ...) inside everything of the building the camera sees (config `area`), so only THIS
                     building's floors of that type light, never the same floors of the building next to it. */
-    var topSrc = (p.aerial && p.aerial.allLit) || null, typeSrc = l.lit || null;
+    /* build 228 (Muhanad, 7 Dec 2026: "match it with the render in the Building & unit tab"): on the grey night the
+       chosen building lights from the grey pictures (restAll, restLit), so no colour or road light comes back with it */
+    var grey = !!(p.aerial && p.aerial.rest);
+    var topSrc = (p.aerial && ((grey && p.aerial.restAll) || p.aerial.allLit)) || null, typeSrc = (grey && l.restLit) || l.lit || null;
     function shapeOf(P) { return P.outline && P.outline.length >= 3 ? P.outline : P.roof; }
     function areaOf(P) { return P.area && P.area.length >= 3 ? P.area : shapeOf(P); }
     function litLayer(src, shape) {

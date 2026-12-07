@@ -14,7 +14,7 @@ const CONFIG = {
   /* Bumped on every deploy, and matched by the ?v= on every script tag in
      the HTML. That pair is what stops a returning phone running yesterday's
      JavaScript. See README, "Deploying". */
-  build: 227,
+  build: 228,
 
   /* BUILD 171 (Muhanad, 17 Nov 2026: "finalize the sales view, remove anything that says this is a
      demo, for example the build number"). false = no demo marks on the screens a SALES AGENT sees:
@@ -442,6 +442,7 @@ const CONFIG = {
          (scripts/make-chooser-rest.js). The line pages keep `img`, `allLit` and `lit`. */
       aerial: { img: 'img/moray-night-223.webp', allLit: 'img/moray-night-223-all.webp',
                 rest: 'img/moray-rest-227.webp',
+                restAll: 'img/moray-rest-228-all.webp',   /* build 228: the line pages open on rest too; a chosen building's top lights from this (scripts/make-line-rest-all.js) */
                 source: 'Main Marks render MORAY-CAM-DAY-01 (sent 14 Nov 2026), turned to night by scripts/make-night-aerial.js' },
 
       /* The wordmark is lifted as vector outlines off the Moray CI, p.18

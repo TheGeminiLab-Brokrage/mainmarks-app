@@ -848,6 +848,8 @@ body.is-login { min-height: 100svh; }
   margin-top: auto;
 }
 
+/* build 228: .soonhead sets its own display, which beat [hidden]: with no project waiting it still read "Coming soon 0 in preparation" */
+.soonhead[hidden] { display: none; }
 .soonhead {
   display: flex;
   align-items: baseline;
@@ -3537,15 +3539,25 @@ html[lang="ar"] .l-card .l-go { letter-spacing: 0; font-size: 13px; }
 .q-tab.is-on { background: var(--orange); color: #000; }
 .q-tab:focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; }
 .q-street { background: #000; }
-.lp-zones .lp-roof, .lp-roofs.lp-zones .lp-roof { stroke: rgb(126, 200, 255); stroke-width: 2; stroke-opacity: 1; fill: rgba(126, 200, 255, .16); }
-.lp-zones.is-idle .lp-roof:not(.is-none) { animation: lp-zone 2.4s ease-in-out infinite; stroke: rgb(126, 200, 255); }
-@keyframes lp-zone { 0%, 100% { fill: rgba(126, 200, 255, .1); } 50% { fill: rgba(126, 200, 255, .34); } }
-.lp-zones .lp-roof:hover, .lp-zones .lp-roof:focus-visible { fill: rgba(126, 200, 255, .34); }
-.lp-roofs.lp-zones .lp-roof.is-on { stroke: var(--orange); stroke-width: 2.5; fill: rgba(247, 149, 30, .2); animation: none; }
+/* build 228 (Muhanad, 7 Dec 2026: the street level highlighted in blue, "I want it to be in the orange ... the CI colour of Moray"):
+   every zone in Moray's own orange (#FA6126, the page's --l-accent), no blue. */
+.lp-zones .lp-roof, .lp-roofs.lp-zones .lp-roof { stroke: var(--l-accent, #FA6126); stroke-width: 2; stroke-opacity: 1; fill: color-mix(in srgb, var(--l-accent, #FA6126) 16%, transparent); }
+.lp-zones.is-idle .lp-roof:not(.is-none) { animation: lp-zone 2.4s ease-in-out infinite; stroke: var(--l-accent, #FA6126); }
+@keyframes lp-zone { 0%, 100% { fill: color-mix(in srgb, var(--l-accent, #FA6126) 10%, transparent); } 50% { fill: color-mix(in srgb, var(--l-accent, #FA6126) 34%, transparent); } }
+.lp-zones .lp-roof:hover, .lp-zones .lp-roof:focus-visible { fill: color-mix(in srgb, var(--l-accent, #FA6126) 34%, transparent); }
+.lp-roofs.lp-zones .lp-roof.is-on { stroke: var(--l-accent, #FA6126); stroke-width: 3; fill: color-mix(in srgb, var(--l-accent, #FA6126) 30%, transparent); animation: none; }
 .lp-roofs.lp-zones .lp-roof.is-none:not(.is-on) { display: inline; fill: rgba(0, 0, 0, .05); stroke: rgba(0, 0, 0, .4);
   stroke-width: 1; stroke-dasharray: 5 4; pointer-events: none; animation: none; }
-.lp-zones.is-searching .lp-roof:not(.is-match):not(.is-on):not(.is-none) { animation: none; fill: rgba(126, 200, 255, .06); stroke-opacity: .4; }
-@media (prefers-reduced-motion: reduce) { .lp-zones.is-idle .lp-roof:not(.is-none) { animation: none; fill: rgba(126, 200, 255, .24); } }
+.lp-zones.is-searching .lp-roof:not(.is-match):not(.is-on):not(.is-none) { animation: none; fill: color-mix(in srgb, var(--l-accent, #FA6126) 6%, transparent); stroke-opacity: .4; }
+@media (prefers-reduced-motion: reduce) { .lp-zones.is-idle .lp-roof:not(.is-none) { animation: none; fill: color-mix(in srgb, var(--l-accent, #FA6126) 24%, transparent); } }
+/* build 228: the rest of Commercial's highlights in Moray orange too: the ring round each zone's name and the shops for
+   sale on its plans (and their key). A chosen shop turns white-edged so it still stands apart from the ones for sale. */
+.q-street .q-badge { box-shadow: 0 0 0 3px color-mix(in srgb, var(--l-accent, #FA6126) 75%, transparent), 0 2px 10px rgba(0, 0, 0, .6); }
+[data-line="commercial"] .q-u.is-avail { fill: color-mix(in srgb, var(--l-accent, #FA6126) 14%, transparent); stroke: var(--l-accent, #FA6126); }
+[data-line="commercial"] .q-u.is-avail:hover { fill: color-mix(in srgb, var(--l-accent, #FA6126) 28%, transparent); }
+[data-line="commercial"] .q-u.is-on { fill: color-mix(in srgb, var(--l-accent, #FA6126) 45%, transparent); stroke: #fff; }
+[data-line="commercial"] .q-key.is-avail { color: var(--l-accent, #FA6126); }
+[data-line="commercial"] .q-key.is-avail::before { background: color-mix(in srgb, var(--l-accent, #FA6126) 14%, transparent); border-color: var(--l-accent, #FA6126); }
 
 /* build 192 (Muhanad, 2026-11-20: "if you hovered see how the arrows act it is not like the english version").
    A card's arrow nudges 4 px forward on hover. In Arabic it is mirrored (scaleX(-1), above), but the hover
