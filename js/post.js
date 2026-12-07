@@ -67,6 +67,10 @@
   var USE_EN = { Clinic: 'Clinic', Admin: 'Office', Commercial: 'Shop' };
 
   /* "Building E" -> "E": the letter the drawings print */
+  /* BUILD 229 (Muhanad, 7 Dec 2026: the picture that shows where the building is "is not PNG, it has a black
+     background"): the key plan in the WhatsApp picture is the see-through PNG the offer PDF uses since build 195
+     (floorsPdf, same pixel size as the JPEG, so the orange box lands where it did); the JPEG only if there is none. */
+  function keyPlan(a, fid) { return (a.floorsPdf && a.floorsPdf[fid]) || a.floors[fid]; }
   function bLetter(name, u) { return String(name || u.building || '').replace(/^Building\s*/i, ''); }
 
   var TEXT = {
@@ -321,7 +325,7 @@
       ? Promise.all(['600 100px Manrope', '500 30px Manrope', '700 22px Manrope', '600 30px "IBM Plex Sans Arabic"', '500 30px "IBM Plex Sans Arabic"']
           .map(function (f) { return document.fonts.load(f, AR_PIC ? 'عيادة' : 'A'); })).catch(function () {})
       : Promise.resolve();
-    return Promise.all([loadImage(a.master, true), loadImage(a.plates[u.building][u.fid], true), loadImage(a.floors[u.fid], true),
+    return Promise.all([loadImage(a.master, true), loadImage(a.plates[u.building][u.fid], true), loadImage(keyPlan(a, u.fid), true),
       logoSrc ? loadImage(logoSrc, true) : Promise.resolve(null), fontsReady])
       .then(function (g) {
         var master = g[0], plate = g[1], plan = g[2], logo = g[3];
@@ -458,50 +462,31 @@
      no price on the picture; SAMPLE while config says so; fail closed.
      Filters only (the By unit tab) carry no plan: the price alone. */
   var KEYCAP = ['1', '2', '3', '4'].map(function (d) { return d + String.fromCharCode(0xFE0F, 0x20E3); });
+  /* BUILD 229 (Muhanad, 7 Dec 2026: the options post from Find a unit "is sent the old way, the description has
+     emojis ... it should be the way we agreed on"): its text now follows the single post's agreed layout
+     (Main Marks' design notes, 11 Nov 2026; caption above): the headline, the line's name in capitals, then the
+     orange square before every fact, and the money worded exactly as the single post words it (NEW). No fire,
+     sparkles, keycaps, pins, ticks, money bags or pointing hands. The picture's words (picRole, picHead) are as they were. */
   var OPT = {
     en: {
-      head: function (n) { return '🔥 ' + n + ' options for your client 🔥'; },
-      where: function (f, b) { return '🔷 ' + f + ' · Building ' + b; },
-      planLine: function (s, pl) {
-        if (s.cash) return '💰 ' + pctOf(s.discountPct) + '% off · cash';
-        return '💰 ' + (s.discount ? pctOf(s.discountPct) + '% off · ' : '') + (pl.down ? downParts(pl).map(function (f) { return pctOf(f) + '%'; }).join(' + ') + ' down' : 'No down payment') + ' · ' + pl.years + ' years to pay';
-      },
-      unit: function (i, u) { return KEYCAP[i] + ' 📍*' + u.code + '* · ' + (USE_EN[u.type] || u.type) + ' ' + money(u.area) + ' m²'; },
-      role: { fit: '✅ Fits the budget', cheapest: '✅ Lowest price', value: '✅ Lowest price per m²', lower: '✅ Lower price', stretch: '⬆️ A step up' },
+      head: function (n) { return n + ' options for your client'; },
+      unit: function (i, u) { return '*' + (i + 1) + ' · ' + u.code + '*'; },
+      role: { fit: 'Fits the budget', cheapest: 'Lowest price', value: 'Lowest price per m²', lower: 'Lower price', stretch: 'A step up' },
       twins: function (c) { return ' (also ' + c.join(', ') + ')'; },
       stepQ: function (m2, v) { return ': ' + m2 + ' m² more for EGP ' + v + ' more every 3 months'; },
       stepC: function (m2, v) { return ': ' + m2 + ' m² more for EGP ' + v + ' more'; },
       stepM: function (m2) { return ': ' + m2 + ' m² more'; },
-      price: function (v) { return '👈 Price EGP ' + v; },
-      before: function (v) { return '👈 Price before discount ~' + v + '~'; },
-      after: function (v) { return '👈 Price after discount EGP ' + v; },
-      cash: '👈 *One payment, in cash*',
-      down: function (v) { return '👈 Down payment EGP ' + v; },
-      down2: function (v) { return '👈 Then EGP ' + v + ' after 3 months'; },
-      quarter: function (v, m) { return '👈 *Every 3 months EGP ' + v + '* (about ' + m + ' a month)'; },
       picRole: { fit: 'Fits the budget', cheapest: 'Lowest price', value: 'Lowest price per m²', lower: 'Lower price', stretch: 'A step up in size' },
       picHead: function (n, u) { return n + ' ' + (USE_EN[u.type] || u.type).toUpperCase() + ' OPTIONS'; }
     },
     ar: {
-      head: function (n) { return '🔥 ' + n + ' اختيارات لعميلك 🔥'; },
-      where: function (f, b) { return '🔷 ' + f + ' · مبنى ' + b; },
-      planLine: function (s, pl) {
-        if (s.cash) return '💰 خصم ' + isoPct(s.discountPct) + ' للدفع النقدي';
-        return '💰 ' + (s.discount ? 'خصم ' + isoPct(s.discountPct) + ' و' : '') + 'تقسيط على ' + pl.years + (pl.years <= 10 ? ' سنوات ' : ' سنة ') + (pl.down ? 'بمقدم ' + downParts(pl).map(isoPct).join(' + ') : 'بدون مقدم');
-      },
-      unit: function (i, u) { return KEYCAP[i] + ' 📍*' + u.code + '* · ' + (USE_AR[u.type] || u.type) + ' ' + money(u.area) + ' م²'; },
-      role: { fit: '✅ الأنسب للميزانية', cheapest: '✅ أقل سعر', value: '✅ أقل سعر للمتر', lower: '✅ سعر أقل', stretch: '⬆️ فوق الميزانية بقليل' },
+      head: function (n) { return n + ' اختيارات لعميلك'; },
+      unit: function (i, u) { return '*' + (i + 1) + ' · ' + u.code + '*'; },
+      role: { fit: 'الأنسب للميزانية', cheapest: 'أقل سعر', value: 'أقل سعر للمتر', lower: 'سعر أقل', stretch: 'فوق الميزانية بقليل' },
       twins: function (c) { return ' (ومثلها ' + c.join(' و') + ')'; },
       stepQ: function (m2, v) { return ': مساحة أكبر بـ ' + m2 + ' م² بزيادة ' + v + ' كل 3 أشهر'; },
       stepC: function (m2, v) { return ': مساحة أكبر بـ ' + m2 + ' م² بزيادة ' + v; },
       stepM: function (m2) { return ': مساحة أكبر بـ ' + m2 + ' م²'; },
-      price: function (v) { return '👈 السعر ' + v; },
-      before: function (v) { return '👈 السعر قبل الخصم ~' + v + '~'; },
-      after: function (v) { return '👈 السعر بعد الخصم ' + v; },
-      cash: '👈 *الدفع نقداً دفعة واحدة*',
-      down: function (v) { return '👈 مقدم ' + v; },
-      down2: function (v) { return '👈 وبعد 3 أشهر ' + v; },
-      quarter: function (v, m) { return '👈 *قسط كل 3 أشهر ' + v + '* (نحو ' + m + ' شهرياً)'; },
       picRole: { fit: 'الأنسب للميزانية', cheapest: 'أقل سعر', value: 'أقل سعر للمتر', lower: 'سعر أقل', stretch: 'مساحة أكبر' },
       /* several of them: the plural */
       picHead: function (n, u) { return n + ' اختيارات · ' + ({ Clinic: 'عيادات', Admin: 'مكاتب إدارية', Commercial: 'محلات تجارية' }[u.type] || u.type); }
@@ -534,8 +519,8 @@
 
   /* o: { project, line, options:[{unit, plan|null, role, buildingName}], all:[units], lang, agent, date } */
   function captionOptions(o) {
-    var p = o.project, L = o.lang === 'en' ? 'en' : 'ar', X = OPT[L], T = TEXT[L], opts = o.options || [];
-    var FL = L === 'en' ? FLOOR_EN : FLOOR_AR, when = o.date || new Date();
+    var p = o.project, L = o.lang === 'en' ? 'en' : 'ar', X = OPT[L], T = TEXT[L], N = NEW[L], opts = o.options || [];
+    var when = o.date || new Date();
     if (opts.length < 2 || opts.length > KEYCAP.length) throw new Error('a post of options needs two to four units');
     var S = opts.map(function (x) {
       var u = x.unit, pl = x.plan;
@@ -557,10 +542,12 @@
 
     var lines = [];
     if (p.post && p.post.sample) lines.push(T.sample, '');
+    var sub = (o.line && ((o.line.card && o.line.card.sub) || o.line.name)) || p.name;
     lines.push(X.head(opts.length));
-    lines.push('✨ ' + ((o.line && o.line.name) || p.name) + ' ✨');
-    if (onePlace) lines.push(X.where(FL[opts[0].unit.fid] || opts[0].unit.floor, bLetter(opts[0].buildingName, opts[0].unit)));
-    if (onePlan) lines.push(X.planLine(S[0], opts[0].plan));
+    lines.push(N.line(sub));
+    if (onePlace || onePlan) lines.push('');
+    if (onePlace) lines.push(SQ + N.where(opts[0].unit, bLetter(opts[0].buildingName, opts[0].unit)));
+    if (onePlan) lines.push(SQ + N.plan(S[0], opts[0].plan));
     opts.forEach(function (x, i) {
       var u = x.unit, s = S[i], u0 = opts[0].unit, role = X.role[roleOf(x, opts[0])];
       if (x.role === 'stretch') {
@@ -575,16 +562,17 @@
         }).map(function (y) { return y.code; });
         if (tw.length) role += X.twins(tw);
       }
-      lines.push('', X.unit(i, u), role);
-      if (!onePlace) lines.push(X.where(FL[u.fid] || u.floor, bLetter(x.buildingName, u)));
-      if (!s) { lines.push(X.price(money(u.listPrice))); return; }
-      if (!onePlan) lines.push(X.planLine(s, x.plan));
-      if (s.discount) lines.push(X.before(money(s.list)), X.after(money(s.payable))); else lines.push(X.price(money(s.payable)));
-      if (s.cash) lines.push(X.cash);
+      lines.push('', X.unit(i, u), SQ + N.size(u), SQ + role);
+      if (!onePlace) lines.push(SQ + N.where(u, bLetter(x.buildingName, u)));
+      if (!s) { lines.push(SQ + N.price(money(u.listPrice))); return; }
+      if (!onePlan) lines.push(SQ + N.plan(s, x.plan));
+      if (s.discount) lines.push(SQ + N.before(money(s.list)), SQ + N.after(money(s.payable))); else lines.push(SQ + N.price(money(s.payable)));
+      if (s.cash) lines.push(SQ + N.cash);
       else {
-        if (s.down) lines.push(X.down(money(s.down)));
-        s.milestones.filter(function (m) { return m.down; }).forEach(function (m) { lines.push(X.down2(money(m.amount))); });
-        lines.push(X.quarter(money(s.each), money(Math.ceil(Math.max(s.each, s.lastInstalment || 0) / (s.everyMonths || 3)))));
+        lines.push(SQ + (s.down ? N.down(money(s.down)) : N.noDown));
+        s.milestones.filter(function (m) { return m.down; }).forEach(function (m) { lines.push(SQ + N.down2(money(m.amount))); });
+        lines.push(SQ + N.quarter(money(s.each)));
+        lines.push(SQ + N.monthly(money(Math.ceil(Math.max(s.each, s.lastInstalment || 0) / (s.everyMonths || 3)))));
       }
     });
     var until = planned ? opts.map(function (x) { return x.plan.until; }).filter(Boolean).sort()[0] : null;
@@ -618,7 +606,7 @@
     a = p.offer.art; u0 = opts[0].unit; list = [a.master, logoOf(p, u0)];
     if (!shared) {
       opts.forEach(function (x) { list.push(a.plates[x.unit.building][x.unit.fid]); });
-      if (opts.length === 1 || !floorsLayout(p, opts)) list.push(a.floors[u0.fid]);
+      if (opts.length === 1 || !floorsLayout(p, opts)) list.push(keyPlan(a, u0.fid));
     }
     return list.filter(Boolean).map(function (src) { return function () { return loadImage(src); }; });
   }
@@ -635,7 +623,7 @@
       ? Promise.all(['600 100px Manrope', '500 30px Manrope', '700 22px Manrope', '600 30px "IBM Plex Sans Arabic"', '500 30px "IBM Plex Sans Arabic"']
           .map(function (f) { return document.fonts.load(f, AR_PIC ? 'عيادة' : 'A'); })).catch(function () {})
       : Promise.resolve();
-    return Promise.all([loadImage(a.master, true), loadImage(a.plates[u0.building][u0.fid], true), loadImage(a.floors[u0.fid], true),
+    return Promise.all([loadImage(a.master, true), loadImage(a.plates[u0.building][u0.fid], true), loadImage(keyPlan(a, u0.fid), true),
       logoSrc ? loadImage(logoSrc, true) : Promise.resolve(null), fontsReady])
       .then(function (g) {
         var master = g[0], plate = g[1], plan = g[2], logo = g[3];
