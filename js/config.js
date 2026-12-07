@@ -14,7 +14,7 @@ const CONFIG = {
   /* Bumped on every deploy, and matched by the ?v= on every script tag in
      the HTML. That pair is what stops a returning phone running yesterday's
      JavaScript. See README, "Deploying". */
-  build: 225,
+  build: 227,
 
   /* BUILD 171 (Muhanad, 17 Nov 2026: "finalize the sales view, remove anything that says this is a
      demo, for example the build number"). false = no demo marks on the screens a SALES AGENT sees:
@@ -301,7 +301,10 @@ const CONFIG = {
          Everything above is kept, not deleted — it is a sold extra
          project away from coming back, and flipping this is the whole
          change. */
-      ready: false
+      ready: false,
+      /* build 227 (Muhanad, 7 Dec 2026, Main Marks' request: "remove the hours card"): not on the projects
+         page at all. Everything above is kept; delete this line to bring the card back. */
+      listed: false
     },
     {
       id:      'moray',
@@ -317,7 +320,8 @@ const CONFIG = {
       /* build 155: the line under MORAY on the projects page's card (Main Marks' design notes, 11 Nov 2026) */
       cardLine: '1st Mark of Distinction',
       place:   'North 90th Street, New Cairo',      /* PDF p.10, p.14    */
-      blurb:   'Fourteen buildings of offices, clinics and serviced apartments, over street-level retail.',  /* PDF p.14 */
+      /* build 227 (Muhanad, 7 Dec 2026, Main Marks' request): ends "over retail spaces" (was "over street-level retail") */
+      blurb:   'Fourteen buildings of offices, clinics and serviced apartments, over retail spaces.',  /* PDF p.14 */
       /* The render off the Moray deck, printed page 11 — the whole placed
          image (1890x1204), copied out of the PDF as its own JPEG with no
          re-encoding. Watch the page numbering: the deck's printed folio
@@ -431,7 +435,13 @@ const CONFIG = {
          behind it and the billboard stay as they were. Clinics and R- Residence are still lit by code (credits ran out). */
       /* BUILD 165: allLit = every building lit (all floors, shops, roofs; scripts/make-night-aerial.js line `all`).
          A line page opens dark and lights ONLY the building chosen, cut out of this picture by its outline. */
+      /* BUILD 227 (Muhanad, 7 Dec 2026, Main Marks' request: before a card is chosen the street lights were on; "we do not
+         want those lights whatsoever ... black and white, like the hours card"): the chooser rests on `rest`, the same render
+         with NO light at all (no cars, billboard or lamps; make-night-aerial.js NIGHT_NOLIGHTS=1) turned 85% grey like the
+         h:rs card, and a chosen card brings up its line's `restLit`: only that line's light on the same grey night
+         (scripts/make-chooser-rest.js). The line pages keep `img`, `allLit` and `lit`. */
       aerial: { img: 'img/moray-night-223.webp', allLit: 'img/moray-night-223-all.webp',
+                rest: 'img/moray-rest-227.webp',
                 source: 'Main Marks render MORAY-CAM-DAY-01 (sent 14 Nov 2026), turned to night by scripts/make-night-aerial.js' },
 
       /* The wordmark is lifted as vector outlines off the Moray CI, p.18
@@ -540,6 +550,7 @@ const CONFIG = {
           facts:  [ { k: 'Unit sizes', v: '43 – 2,444 m²' }, { k: 'Where', v: 'Street level and ground floor' } ],
           factsSource: 'Moray brochure, PDF p.18, 19, 28',
           lit:    'img/moray-night-223-commercial.webp', /* build 205 (Muhanad, 26 Nov: "building E1 is not perfect so fix it"): E1's whole shop front lit, not thin lines; composite.js SHOPS=20 adds the traced shop fronts (shops.json) to where light may come from, since E1's building shape stops above its shop glass; same settings otherwise. build 204 (Muhanad, 26 Nov 2026): ONLY the ground floors lit, every building where any ground floor shows (E2 from its right side); the light taken from his Nano Banana picture (Downloads Gemini_Generated_Image_a2ycpga2ycpga2yc.jpg) onto moray-night-161 by scripts/night-aerial/composite.js (k 0.3582, ox 0, oy -4; DETAIL=3 SOFT=3 DENSE=10 WARM=0.008 DMIN=0.006 GROW=24, all 14 ids): its warm light, our render's detail, the billboard and every typical floor untouched; roofs no longer lit. Before: build 170: back to the 168 picture (his choice, 17 Nov 2026: the 169 pool and paving glow were too much; trees softly lit, pool dark). build 159: the traced shop fronts of the five front buildings and the light they throw on the terraces, the plaza pool, the roof seating decks */
+          restLit: 'img/moray-rest-227-commercial.webp',   /* build 227: the chooser: this line's light alone on the grey night (scripts/make-chooser-rest.js) */
           floors: ['street', 'ground'],          /* Retail, Bank, Pharmacy / F&B, Retail, Showroom, Pharmacy in their legends, PDF p.18-19 */
 
           /* --- the line page: the same flow + Find a unit as every line (build 100).
@@ -669,6 +680,7 @@ const CONFIG = {
           facts:  [ { k: 'Unit sizes', v: '42 – 1,410 m²' }, { k: 'Buildings', v: '8 administrative' } ],
           factsSource: 'Moray brochure, PDF p.14, 35',
           lit:    'img/moray-night-223-admin.webp',      /* first to third floors of the office blocks, clinics left dark */
+          restLit: 'img/moray-rest-227-admin.webp',   /* build 227: the chooser: this line's light alone on the grey night (scripts/make-chooser-rest.js) */
           floors: ['first', 'second', 'third'],  /* "Admin" in their legends, PDF p.20-22 */
 
           /* --- the line page: the same Qomor flow + Find a unit as Moray
@@ -747,6 +759,7 @@ const CONFIG = {
           facts:  [ { k: 'Unit sizes', v: '43 – 467 m²' }, { k: 'Units', v: '153 administrative' }, { k: 'Area', v: '13,027 m² + 609 m² terraces' } ],
           factsSource: 'The Fourth brochure, PDF p.10, 14-16',
           lit:    'img/moray-night-223-fourth.webp',     /* the fourth-floor band only */
+          restLit: 'img/moray-rest-227-fourth.webp',   /* build 227: the chooser: this line's light alone on the grey night (scripts/make-chooser-rest.js) */
           floors: ['fourth'],                   /* "Positioned on the fourth floor" — CI PDF p.4 */
 
           /* --- the line page (build 70): as Moray Wellness. WHICH ROWS:
@@ -823,6 +836,7 @@ const CONFIG = {
           facts:  [ { k: 'Unit sizes', v: '41 – 203 m²' }, { k: 'Buildings', v: '2 clinical' } ],
           factsSource: 'Moray brochure, PDF p.14, 37',
           lit:    'img/moray-night-223-wellness.webp',   /* the two Clinics blocks, PDF p.20 */
+          restLit: 'img/moray-rest-227-wellness.webp',   /* build 227: the chooser: this line's light alone on the grey night (scripts/make-chooser-rest.js) */
           floors: ['first', 'second', 'third'],  /* "Clinics" in their legends, PDF p.20-22 */
 
           /* --- the line page, laid out as the CCR app's Ayyam page (build 49)
@@ -935,6 +949,7 @@ const CONFIG = {
           facts:  [ { k: 'Unit sizes', v: '38 – 83 m²' }, { k: 'Buildings', v: '4 serviced apartments' } ],
           factsSource: 'Moray brochure, PDF p.14, 40',
           lit:    'img/moray-night-223-residence.webp',  /* the four back-row blocks; which blocks are serviced is INFERRED, not confirmed by the client */
+          restLit: 'img/moray-rest-227-residence.webp',   /* build 227: the chooser: this line's light alone on the grey night (scripts/make-chooser-rest.js) */
           floors: null,                          /* not on any legend — every plan is shown */
 
           /* --- the line page (build 70): as Moray Wellness. Main Marks'
@@ -1241,6 +1256,9 @@ const CONFIG = {
         lines: {
           wellness: {
             brand: 'wellness', name: 'Moray Wellness', nameAr: 'Moray Wellness',
+            /* build 227 (Main Marks, sales app.pdf p.6, 30 Nov 2026: the project page's render per unit type; their renders,
+               sent the same day): page 2's picture. `projectFy`: which part shows in the wide box (0 top, 1 bottom) */
+            project:   'img/pdf/project-wellness-227.jpg', projectFy: 0.62,   /* MORAY-CAM-DAY-02 */
             /* build 179 (Muhanad, 19 Nov 2026: "the image in the first page in the pdf should match the image in the
                card type"): the card's own photo (Wellness brand book p.4; Main Marks supplied it only at 320 x 480,
                so it prints soft until they send the full-size file). It was the CI p.10 render,
@@ -1265,6 +1283,9 @@ const CONFIG = {
           },
           admin: {
             brand: 'moray', name: 'Moray administrative spaces', nameAr: 'المساحات الإدارية في Moray',
+            /* build 227 (Main Marks, sales app.pdf p.6, 30 Nov 2026: the project page's render per unit type; their renders,
+               sent the same day): page 2's picture. `projectFy`: which part shows in the wide box (0 top, 1 bottom) */
+            project:   'img/pdf/project-admin-227.jpg', projectFy: 0.6,   /* CAM_01 */
             /* build 179: the card's own photo (from Main Marks' sales app.pdf p.4 mock, only 454 x 443 there and in no
                brochure, so it prints soft until they send the full-size render). It was Moray brochure p.36,
                img/moray-line-admin.jpg. */
@@ -1279,6 +1300,9 @@ const CONFIG = {
           },
           fourth: {
             brand: 'fourth', name: 'The Fourth', nameAr: 'The Fourth',
+            /* build 227 (Main Marks, sales app.pdf p.6, 30 Nov 2026: the project page's render per unit type; their renders,
+               sent the same day): page 2's picture. `projectFy`: which part shows in the wide box (0 top, 1 bottom) */
+            project:   'img/pdf/project-fourth-227.jpg', projectFy: 0.5,   /* CAM_22_1 */
             /* build 155: Main Marks' own picture for The Fourth (their footage of 11 Nov 2026), re-written through the
                browser so a PDF reader draws it (playbook 04, 14p); it was the CI p.20 master photograph */
             cover:     'img/pdf/cover-fourth.jpg',
@@ -1292,6 +1316,9 @@ const CONFIG = {
           },
           commercial: {
             brand: 'moray', name: 'Moray commercial units', nameAr: 'الوحدات التجارية في Moray',
+            /* build 227 (Main Marks, sales app.pdf p.6, 30 Nov 2026: the project page's render per unit type; their renders,
+               sent the same day): page 2's picture. `projectFy`: which part shows in the wide box (0 top, 1 bottom) */
+            project:   'img/pdf/project-commercial-227.jpg', projectFy: 0.6,   /* MORAY-CAM-EV-07 */
             /* build 155: Main Marks' own sketch for the commercial units (their footage of 11 Nov 2026, Asset 1@4x.png),
                re-written through the browser; it was the brochure's p.29 picture */
             cover:     'img/pdf/cover-commercial.jpg',
@@ -1327,7 +1354,7 @@ const CONFIG = {
         facts: [
           { big: '70,000 m²', small: 'about 17 feddans', smallAr: 'نحو 17 فداناً' },
           { big: '14', small: 'buildings: 2 for clinics, 8 for offices, 4 serviced apartments',
-            smallAr: 'مبنى: 2 للعيادات، 8 للمكاتب، 4 شقق فندقية' },
+            smallAr: 'مبنى: 2 للعيادات، 8 للمكاتب، 4 وحدات فندقية' },
           { big: '10', small: 'entrances, 3 of them grand gates on North 90th St.',
             smallAr: 'مداخل، منها 3 بوابات رئيسية على شارع التسعين الشمالي' }
         ],

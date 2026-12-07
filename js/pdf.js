@@ -252,7 +252,7 @@
     pill: 'عينة · للمراجعة', stamp: 'عينة',
     footer: function (code, K, L) { return L.nameAr + '  ·  عرض ' + K.ar + '  ·  ' + code; },
     lineSub: function (sub) { return ({ 'Commercial units': 'الوحدات التجارية', 'Administrative units': 'الوحدات الإدارية', 'Premium offices with view': 'مكاتب بإطلالة مميزة',
-      'Clinical units': 'الوحدات الطبية', 'Serviced apartments': 'الشقق الفندقية' })[sub] || sub; },
+      'Clinical units': 'الوحدات الطبية', 'Serviced apartments': 'الوحدات الفندقية' })[sub] || sub; },
     footerDemo: 'عينة للمراجعة. الأسعار من قائمة Main Marks الحالية، وكل ما هو مكتوب «يُحدد لاحقاً» لم تؤكده Main Marks بعد. هذا ليس عرضاً.',
     unitOffer: function (K) { return 'عرض ' + K.ar; }, unit: function (K, c) { return K.ar + ' ' + c; }, date: 'التاريخ',
     /* 2 */
@@ -863,7 +863,7 @@
     put(T.mark2, M, ry + 34);
     put(T.northSt, W - M, ry + 27, { align: 'right' });
     var ry2 = ry + 62, rh = 232;
-    cover(art.street, M, ry2, PW, rh, 0.5, 0.62);
+    cover(art.street, M, ry2, PW, rh, 0.5, art.streetFy != null ? art.streetFy : 0.62);
     if (!CD0) source(T.renderSrcDay, M, ry2 + rh + 12);
 
     /* the brochure's own figures, as it states them (PDF p.14) */
@@ -1308,7 +1308,8 @@
       plate: a.plates && a.plates[u.building] && a.plates[u.building][u.fid],
       /* build 195: the key plan as a PNG with a see-through outside (config floorsPdf); the JPEG if none */
       plan: (a.floorsPdf && a.floorsPdf[u.fid]) || (a.floors && a.floors[u.fid]),
-      street: a.street, plaza: a.plaza, sky: a.sky, roomA: L.rooms.a.img, roomB: L.rooms.b.img, master: a.master,
+      /* build 227: the project page's picture is the line's own (config offer.art.lines.<line>.project) */
+      street: L.project || a.street, streetFy: L.project ? L.projectFy : null, plaza: a.plaza, sky: a.sky, roomA: L.rooms.a.img, roomB: L.rooms.b.img, master: a.master,
       map: a.map, morayLogo: a.morayLogo, morayWhite: a.morayWhite, mainMarksBlack: a.mainMarksBlack,
       script: L.script,  /* build 156: optional, the commercial cover's "Same place / One Address" */
       coverFy: L.coverFy, /* build 179: which part of the cover photo shows (0 top, 1 bottom); default 0.45 */

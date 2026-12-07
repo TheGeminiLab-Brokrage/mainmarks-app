@@ -73,7 +73,7 @@
       if (key === 'corr') l.push(once('corr', function () {
         return Promise.all([X.getAll('/rest/v1/mm_audit?select=id,at,by_id,action,detail&action=in.(edit,restore,remove,take_back)&order=id.desc'), X.getAll('/rest/v1/mm_audit?select=id,at,by_id,action,detail&action=eq.record&' + encodeURIComponent('detail->>added') + '=eq.true&order=id.desc')]).then(function (a) { return a[0].concat(a[1]).sort(function (x, y) { return x.at < y.at ? 1 : -1; }); });
       }));
-      if (key === 'company') l.push(once('co:' + S.arg, function () { return X.getAll('/rest/v1/mm_audit?select=id,at,by_id,action,detail&action=in.(add_company,set_company,approve_company,merge_company,set_company_agents,propose_company)&' + encodeURIComponent('detail->>id') + '=eq.' + S.arg + '&order=id.desc'); }));
+      if (key === 'company') l.push(once('co:' + S.arg, function () { return X.getAll('/rest/v1/mm_audit?select=id,at,by_id,action,detail&action=in.(add_company,set_company,approve_company,merge_company,set_company_agents,propose_company)&or=(' + encodeURIComponent('detail->>id') + '.eq.' + S.arg + ',' + encodeURIComponent('detail->>into') + '.eq.' + S.arg + ')&order=id.desc'); }));
       return Promise.all(l);
     }
 
@@ -88,7 +88,8 @@
     var FM = null, FMe = null;
     function past(c) {
       var ev = A.events() || [];
-      if (FMe !== ev) { FMe = ev; FM = {}; ev.forEach(function (e) { (Array.isArray(e.facts) ? e.facts : []).forEach(function (x) { if (x && x.c) FM[x.c] = { c: x.c, p: x.t || e.product || '', gone: true, u: { code: x.c, building: x.b || '', floor: x.f || '', area: x.a || null, listPrice: x.v || null, status: '', sellable: false } }; }); }); }
+      /* build 226: figure by figure, the newest that was written (an offer the admin dates in the past has no price) */
+      if (FMe !== ev) { FMe = ev; FM = {}; ev.slice().sort(function (a, b) { return newest(b, a); }).forEach(function (e) { (Array.isArray(e.facts) ? e.facts : []).forEach(function (x) { if (!x || !x.c) return; var o = FM[x.c] || { p: '', u: {} }; FM[x.c] = { c: x.c, p: x.t || e.product || o.p, gone: true, u: { code: x.c, building: x.b || o.u.building || '', floor: x.f || o.u.floor || '', area: x.a || o.u.area || null, listPrice: x.v || o.u.listPrice || null, status: '', sellable: false } }; }); }); }
       return FM[c] || null;
     }
     function unit(c) { var l = have('units') || []; if (UMl !== l) { UMl = l; UM = {}; l.forEach(function (x) { UM[x.c] = x; }); } return UM[c] || past(c); }
@@ -257,7 +258,8 @@
         m.blocks.push({ h: t('Who served it'), rows: by(wh, function (x) { return x.n; }).map(function (k) { return { nm: pn(k), sub: tl(tmOf(k)), v: wh[k].n, s: wh[k].n === 1 ? t('entry') : t('entries'), go: 'agent:' + k }; }) });
         m.blocks.push({ h: t('The whole history'), ev: C, noCo: true });
         var CL = { add_company: t('Added to the list'), set_company: t('Name or status changed'), approve_company: t('Approved'), merge_company: t('A spelling of it was joined'), set_company_agents: t('Given to sales agents, or opened to all'), propose_company: t('Name sent by a sales agent') };
-        var own = (have('co:' + arg) || []).map(function (h) { var p = X.person(h.by_id); return { what: CL[h.action] || h.action, by: p ? p.name : '', at: h.at }; }), serve = X.served(arg);
+        /* build 226: another listed company joined into this one is said by its name */
+        var own = (have('co:' + arg) || []).map(function (h) { var p = X.person(h.by_id), d = h.detail || {}; return { what: d.joined && d.into === arg ? t('{name} was joined into it', { name: d.name }) : CL[h.action] || h.action, by: p ? p.name : '', at: h.at }; }), serve = X.served(arg);
         m.blocks.push({ h: t('The company itself'), rows: [{ nm: t('Served by'), sub: serve, v: '' }].concat(info && !info.active ? [{ nm: t('Switched off'), v: '' }] : []).concat(own.map(function (x) { return { nm: x.what, sub: x.by, v: '', s: X.partAt(x.at, { day: 'numeric', month: 'short', year: 'numeric' }) }; })) });
         m.answer = ct.length ? t('{a} and {b}, worth {v}.', { a: many(cr.length, 'request'), b: many(ct.length, 'contract'), v: egp(nn.value) }) : t('{a} and {b}, no contract.', { a: many(cr.length, 'request'), b: many(nn.meeting, 'meeting') });
         /* build 220: the manager's own pages of a company: its weeks, its sales agents and the unit types */

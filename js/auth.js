@@ -544,7 +544,7 @@
       /* build 123: the admin has one page. Anywhere else he is taken to it; and it is nobody else's. */
       var page = location.pathname.split('/').pop() || 'index.html';
       if (s.role === 'admin' && page !== 'admin.html') { location.replace('admin.html'); return null; }
-      if (s.real) verify();
+      if (s.real) { verify(); quiet(noteOpened); }
       return s;
     }
     var here = returnTo || (location.pathname.split('/').pop() + location.search);
@@ -611,9 +611,21 @@
     return -1;
   }
 
+  /* build 226 (Muhanad, 30 Nov 2026: "go" on "show who has opened the app"): the store is told this person has
+     the app open, at most once an hour. Nothing waits for it and a failure is silent: the next opening says it. */
+  var OPENED = 'mm.opened';
+  function noteOpened() {
+    var s = current(); if (!s || !s.real || !real()) return;
+    var last = []; try { last = String(localStorage.getItem(OPENED) || '').split('|'); } catch (e) { last = []; }
+    if (last[0] === String(s.id) && Date.now() - Number(last[1]) < 3600000) return;
+    call('/rest/v1/rpc/mm_opened', { method: 'POST', body: {} }).then(function (r) {
+      if (r.status < 300) try { localStorage.setItem(OPENED, s.id + '|' + Date.now()); } catch (e) { /* told again next time */ }
+    }, function () { /* no signal */ });
+  }
+
   /* back from WhatsApp, or back online: send what is waiting */
   if (typeof document !== 'undefined' && document.addEventListener) {
-    document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') { tried = {}; flushOffers(); } });
+    document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') { tried = {}; flushOffers(); noteOpened(); } });
     root.addEventListener('online', function () { tried = {}; flushOffers(); });
     root.addEventListener('pageshow', function () { quiet(flushOffers); });
   }

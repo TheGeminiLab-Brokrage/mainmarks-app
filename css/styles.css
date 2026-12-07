@@ -3601,3 +3601,7 @@ html[lang="ar"] .mb-logo-sub { letter-spacing: 0; font-family: "IBM Plex Sans Ar
 @media (min-width: 600px) {
   .sp-fab { bottom: calc(18px + env(safe-area-inset-bottom, 0px)); inset-inline-end: calc(50% - 228px - 64px); }
 }
+
+/* build 227 (Muhanad, 7 Dec 2026, Main Marks' request): on the projects page card, MORAY and the line under it sit in
+   the CENTRE of the band in every language (they followed the reading side: left in English, right in Arabic). */
+.mm-card .c-band, [dir="rtl"] .mm-card .c-band { align-items: center; text-align: center; }

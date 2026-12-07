@@ -67,7 +67,7 @@
     /* build 155: Main Marks' own words on the projects page (their design notes, 11 Nov 2026); the Arabic is ours */
     'Marks of <span class="slash">/</span> Distinction': 'Marks of <span class="slash">/</span> Distinction',
     'Moray is a 70,000 SQM mixed-use destination on New Cairo’s North 90 Street, featuring 14 buildings of clinics, offices, serviced apartments, and retail spaces.':
-      'Moray وجهة Mixed-use على مساحة 70,000 م² في شارع التسعين الشمالي بالقاهرة الجديدة، تضم 14 مبنى من العيادات والمكاتب والشقق الفندقية والمحلات التجارية.',
+      /* build 227: Muhanad's own Arabic, 7 Dec 2026 (Moray written in Arabic here, his word) */ 'مشروع موراي متعدد الاستخدامات على مساحة 70,000 م² مباشرة على شارع 90 الشمالي بالقاهرة الجديدة، يضم 14 مبنى من العيادات والمكاتب والوحدات الفندقية والمحلات التجارية.',
     'h:rs Business Hub is an 11,000 SQM integrated destination on New Cairo’s South 90 Street, combining administrative, clinical, and commercial spaces around a contemporary, light-filled courtyard.':
       'h:rs Business Hub وجهة متكاملة على مساحة 11,000 م² في شارع التسعين الجنوبي بالقاهرة الجديدة، تجمع المساحات الإدارية والطبية والتجارية حول فناء معاصر مليء بالضوء.',
     'Moray is open. Building and unit selection, the offer and the WhatsApp post follow here as its sales material arrives.': 'Moray متاح الآن: اختيار المبنى والوحدة، والعرض، ومنشور واتساب.',
@@ -247,7 +247,7 @@
     /* ---- config: the projects and the lines ---- */
     'North 90th Street, New Cairo': 'شارع التسعين الشمالي، القاهرة الجديدة',
     'South 90 Street, New Cairo': 'شارع التسعين الجنوبي، القاهرة الجديدة',
-    'Fourteen buildings of offices, clinics and serviced apartments, over street-level retail.': 'أربعة عشر مبنى من المكاتب والعيادات والشقق الفندقية، فوق محلات على مستوى الطريق.',
+    'Fourteen buildings of offices, clinics and serviced apartments, over retail spaces.': 'أربعة عشر مبنى من المكاتب والعيادات والوحدات الفندقية، فوق مساحات تجارية.',
     'A purpose-built business destination bringing administrative, clinical and commercial uses into one hub.': 'وجهة أعمال مصممة لتجمع الاستخدامات الإدارية والطبية والتجارية في مركز واحد.',
     '1st Mark of Distinction': '1st Mark of Distinction',
     '2nd Mark of Distinction': '2nd Mark of Distinction',
@@ -260,7 +260,7 @@
     '70,000 m²': '70,000 م²',
     'About 17 feddans (70,000 m²)': 'نحو 17 فداناً (70,000 م²)',
     '14 buildings': '14 مبنى',
-    '14 — 8 administrative, 2 clinical, 4 serviced apartments': '14 — 8 إدارية، 2 طبية، 4 شقق فندقية',
+    '14 — 8 administrative, 2 clinical, 4 serviced apartments': '14 — 8 إدارية، 2 طبية، 4 وحدات فندقية',
     'Entrances': 'المداخل',
     '10': '10',
     '10, three of them grand gates on North 90th Street': '10، منها 3 بوابات رئيسية على شارع التسعين الشمالي',
@@ -297,10 +297,10 @@
     '41 – 203 m²': 'من 41 إلى 203 م²',
     '43 – 467 m²': 'من 43 إلى 467 م²',   /* build 193: The Fourth's unit sizes */
     '2 clinical': '2 طبية',
-    'Serviced apartments': 'الشقق الفندقية',
-    'Fully furnished serviced apartments.': 'شقق فندقية مفروشة بالكامل.',
+    'Serviced apartments': 'الوحدات الفندقية',
+    'Fully furnished serviced apartments.': 'وحدات فندقية مفروشة بالكامل.',
     '38 – 83 m²': 'من 38 إلى 83 م²',
-    '4 serviced apartments': '4 شقق فندقية',
+    '4 serviced apartments': '4 وحدات فندقية',
     'Current offer · until 15 Oct 2026': 'العرض الحالي · حتى 15 أكتوبر 2026',
     'Standard plans': 'الأنظمة الأساسية',
     'Plans': 'أنظمة السداد',
@@ -1886,6 +1886,44 @@
     'Numbers': 'الأرقام',
     'Which units, from when?': 'أي وحدات، ومن متى؟',
     'Check': 'المراجعة',
+    /* build 226: who has opened the app; two listed companies joined */
+    'Not opened yet': 'لم يفتح التطبيق بعد',
+    'Opened today': 'آخر فتح: اليوم',
+    'Opened yesterday': 'آخر فتح: أمس',
+    'Opened {date}': 'آخر فتح: {date}',
+    'Counted from {date}.': 'يُحتسب ابتداءً من {date}.',
+    'Everyone has opened the app.': 'الجميع فتحوا التطبيق.',
+    'Last opened': 'آخر فتح للتطبيق',
+    'Not since {date}': 'لم يُفتح منذ {date}',
+    'Join with another company': 'دمجها مع شركة أخرى',
+    'Two names, one company': 'اسمان لشركة واحدة',
+    'Other name': 'الاسم الآخر',
+    'Which company is the same as this one?': 'أي شركة هي نفسها هذه الشركة؟',
+    'Which stays': 'الاسم الباقي',
+    'Which name stays?': 'أي اسم يبقى؟',
+    'Check, then join them': 'راجع ثم ادمجهما',
+    'Entries that move': 'السجلات المنقولة',
+    'Stays': 'يبقى',
+    'Leaves the list': 'يخرج من القائمة',
+    'Why are they joined?': 'ما سبب الدمج؟',
+    'Listed twice': 'مسجلة مرتين',
+    'The company changed its name': 'غيّرت الشركة اسمها',
+    'Join them': 'دمج الشركتين',
+    '{keep} keeps its own sales agents.': 'تحتفظ {keep} بمندوبيها.',
+    '{keep} stays with {who}.': 'تبقى {keep} مع {who}.',
+    'This cannot be undone here.': 'لا يمكن التراجع عن ذلك من هنا.',
+    /* the notifications */
+    'New name': 'اسم جديد',
+    'Wants a company': 'طلب شركة',
+    'Blocked': 'موقوف عن الإضافة',
+    'now with {who}': 'حالياً مع {who}',
+    '3 wrong company names': '3 أسماء شركات خاطئة',
+    '{n} of {total}': '{n} من {total}',
+    'Previous': 'السابق',
+    'Not opened': 'لم يفتحه',
+    '{n} not opened': 'لم يفتحه: {n}',
+    '{from} is now under {keep}.': 'أصبحت {from} ضمن {keep}.',
+    '{name} was joined into it': 'دُمجت فيها {name}',
     'Check the plan': 'راجع النظام',
     'Preparing the inventory…': 'جارٍ تجهيز قائمة الوحدات…',
     'Change the numbers': 'تغيير الأرقام',
@@ -2088,8 +2126,8 @@
   /* ---- the sheet's words and config values --------------------------- */
   var FLOOR = { street: 'مستوى الطريق', ground: 'الأرضي', first: 'الأول', second: 'الثاني', third: 'الثالث',
     fourth: 'الرابع', fifth: 'الخامس' };
-  var USE_ONE = { Clinic: 'عيادة', Admin: 'مكتب', Commercial: 'محل', Serviced: 'شقة فندقية' };
-  var USE_MANY = { Clinic: 'العيادات', Admin: 'المكاتب', Commercial: 'الوحدات التجارية', Serviced: 'الشقق الفندقية' };
+  var USE_ONE = { Clinic: 'عيادة', Admin: 'مكتب', Commercial: 'محل', Serviced: 'وحدة فندقية' };
+  var USE_MANY = { Clinic: 'العيادات', Admin: 'المكاتب', Commercial: 'الوحدات التجارية', Serviced: 'الوحدات الفندقية' };
   var STATUS = { Available: 'متاحة', 'On hold': 'محجوزة مؤقتاً', Hold: 'محجوزة مؤقتاً', Sold: 'مباعة' };
   var MON_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   var MON_AR = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];

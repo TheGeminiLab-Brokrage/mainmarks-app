@@ -88,10 +88,15 @@
     return t(WHY[code] || 'This could not be saved. Try again.');
   }
 
+  function why_(r) { return why(r); }
+
   /* ---- the store ------------------------------------------------------ */
   var people = [], teams = [], companies = [];
   /* build 149: who serves a company (circle: company id -> person ids) and who asked to (asks) */
   var circle = {}, asks = [];
+  /* build 226 (Muhanad, 30 Nov 2026): when each person last had the app open (person id -> moment). Counted from
+     OPEN_SINCE, the day the app began to say so; null on a store that does not answer, and then nothing is shown. */
+  var opened = null, OPEN_SINCE = '2026-12-07';
   function rpc(fn, body) { return MM.auth.call('/rest/v1/rpc/' + fn, { method: 'POST', body: body || {} }); }
   function load() {
     return Promise.all([
@@ -103,12 +108,15 @@
       /* build 149. A store without these two tables (before that paste) answers with an error: the page
          then simply has nobody named on any company and no requests, as before. */
       getAll('/rest/v1/mm_company_agents?select=company_id,person_id&order=company_id.asc,person_id.asc').catch(function () { return []; }),
-      getAll('/rest/v1/mm_company_asks?select=company_id,person_id,status,asked_at&order=asked_at.desc,company_id.asc,person_id.asc').catch(function () { return []; })
+      getAll('/rest/v1/mm_company_asks?select=company_id,person_id,status,asked_at&order=asked_at.desc,company_id.asc,person_id.asc').catch(function () { return []; }),
+      rpc('mm_admin_opened').catch(function () { return null; })
     ]).then(function (r) {
       if (r[0].status !== 200 || r[1].status !== 200) throw new Error('store');
       people = r[0].body; teams = r[1].body; companies = r[2];
       circle = {}; r[3].forEach(function (x) { (circle[x.company_id] = circle[x.company_id] || []).push(x.person_id); });
       asks = r[4];
+      opened = null;
+      if (r[5] && r[5].status === 200 && Array.isArray(r[5].body)) { opened = {}; r[5].body.forEach(function (x) { if (x.last_opened) opened[x.id] = x.last_opened; }); }
     });
   }
   function person(id) { return people.filter(function (p) { return p.id === id; })[0] || null; }
@@ -216,11 +224,24 @@
   }
   function matches(text) { return !find || String(text).toLowerCase().indexOf(find.toLowerCase()) !== -1; }
 
+  /* build 226: a row says one thing on its right: switched off, or when the app was last open. The first password
+     and wrong company names are in the person's own window. */
   function flags(p) {
-    var flag = !p.active ? '<span class="adm-flag off">' + t('Switched off') + '</span>' : (p.must_change_password ? '<span class="adm-flag">' + t('First password') + '</span>' : '');
-    /* build 127: how many company names he sent that turned out to be listed companies spelled differently */
-    if (p.wrong_names > 0) flag += '<span class="adm-flag off">' + t('Wrong spellings: {n} of 3', { n: p.wrong_names }) + '</span>';
-    return flag;
+    if (!p.active) return '<span class="adm-flag off">' + t('Switched off') + '</span>';
+    var w = openedWords(p);
+    return w ? '<span class="adm-st' + (notOpened(p) ? ' never' : '') + '"><i aria-hidden="true"></i>' + w + '</span>' : '';
+  }
+  /* build 226: one line under a person: when the app was last open, by Cairo's days */
+  function openedWords(p) {
+    if (!opened || !p.active) return '';
+    var at = opened[p.id]; if (!at) return t('Not opened');
+    var d = function (x) { return partAt(x, { year: 'numeric', month: '2-digit', day: '2-digit' }); };
+    return d(at) === d(Date.now()) ? t('Opened today') : d(at) === d(Date.now() - 86400000) ? t('Opened yesterday') : t('Opened {date}', { date: partAt(at, { day: 'numeric', month: 'short' }) });
+  }
+  var notOpened = function (p) { return !!opened && p.active && !opened[p.id]; };
+  function peopleChips() {
+    var list = [['all', t('Everyone')]].concat(opened ? [['new', t('Not opened yet') + ' · ' + people.filter(notOpened).length]] : [], [['sales', t('Sales agents')], ['sales_manager', t('Managers')], ['lead', t('Directors and CCO')], ['off', t('Switched off')]]);
+    return '<div class="chips">' + list.map(function (c) { return '<button class="chip" type="button" data-f="' + c[0] + '" aria-pressed="' + (filter === c[0]) + '">' + c[1] + '</button>'; }).join('') + '</div>';
   }
   /* build 198: a row is the name and the job; the email is in his sheet */
   function personRow(p, tag) {
@@ -232,6 +253,7 @@
   function showsUp(p) {
     if (filter === 'lead') { if (!LEAD[p.role] || !p.active) return false; }
     else if (filter === 'off') { if (p.active) return false; }
+    else if (filter === 'new') { if (!notOpened(p)) return false; }
     else if (filter !== 'all' && (p.role !== filter || !p.active)) return false;
     return matches(p.name + ' ' + p.email + ' ' + (p.staff_code || '') + ' ' + (p.title || ''));
   }
@@ -267,8 +289,6 @@
   var dirPick = null, glassTeam = null, backTo = null;
   var activeIn = function (tm) { return people.filter(function (p) { return p.active && (p.team_id === tm.id || p.id === tm.manager_id); }).filter(function (p, i, a) { return a.indexOf(p) === i; }).length; };
   var initials = function (s) { return String(s || '').trim().split(/\s+/).slice(0, 2).map(function (w) { return w.charAt(0); }).join('').toUpperCase(); };
-  /* who in a team needs her: a first password not yet changed, or wrong company spellings */
-  var needsHer = function (p) { return p.active && (p.must_change_password || p.wrong_names > 0); };
   function teamPeople(tm) {
     var mgr = person(tm.manager_id);
     var agents = people.filter(function (p) { return p.team_id === tm.id && p.id !== tm.manager_id; })
@@ -276,12 +296,12 @@
     return { mgr: mgr, agents: agents, all: (mgr ? [mgr] : []).concat(agents) };
   }
   function mgrCard(tm) {
-    var tp = teamPeople(tm), n = activeIn(tm), alert = tp.all.filter(needsHer).length, off = tp.all.filter(function (p) { return !p.active; }).length;
+    var tp = teamPeople(tm), n = activeIn(tm), quiet = tp.all.filter(notOpened).length, off = tp.all.filter(function (p) { return !p.active; }).length;
     var who = tp.mgr ? tp.mgr.name : tm.name;
     return '<button class="adm-mgr' + (tp.mgr && !tp.mgr.active ? ' gone' : '') + '" type="button" data-mt="' + esc(tm.id) + '">' +
       '<span class="adm-av" aria-hidden="true">' + esc(initials(who)) + '</span>' +
       '<span class="adm-mgr-nm">' + nm(who) + '</span>' +
-      '<span class="adm-mgr-sub">' + (tp.mgr ? t('Manager') : t('No manager yet')) + (alert ? '<span class="adm-dot">' + t('{n} to check', { n: alert }) + '</span>' : '') + '</span>' +
+      '<span class="adm-mgr-sub">' + (tp.mgr ? t('Manager') : t('No manager yet')) + (quiet ? '<span class="adm-st never"><i aria-hidden="true"></i>' + t('{n} not opened', { n: quiet }) + '</span>' : '') + '</span>' +
       '<span class="adm-mgr-n"><b>' + n + '</b> ' + t('active') + (off ? ' · ' + off + ' ' + t('off') : '') + '</span></button>';
   }
   function treePeople() {
@@ -330,7 +350,7 @@
     box.setAttribute('aria-label', teamLabel(tm));
     box.innerHTML = '<div class="adm-win"><button class="adm-wx" type="button" id="twX" aria-label="' + esc(t('Close')) + '">✕</button>' +
       '<p class="eyebrow">' + (d ? nm(d.name) + ' · ' + t('Sales director') : t('No director yet')) + '</p><h3>' + nm(teamLabel(tm)) + '</h3>' +
-      '<div class="adm-stats small"><div><b>' + cnt(function (p) { return p.active; }) + '</b><span>' + t('active') + '</span></div><div><b>' + cnt(needsHer) + '</b><span>' + t('Needs a look') + '</span></div><div><b>' + cnt(function (p) { return !p.active; }) + '</b><span>' + t('Switched off') + '</span></div></div>' +
+      '<div class="adm-stats small"><div><b>' + cnt(function (p) { return p.active; }) + '</b><span>' + t('active') + '</span></div>' + (opened ? '<div><b>' + cnt(notOpened) + '</b><span>' + t('Not opened') + '</span></div>' : '') + '<div><b>' + cnt(function (p) { return !p.active; }) + '</b><span>' + t('Switched off') + '</span></div></div>' +
       (tp.all.length ? '<div class="rows">' + (tp.mgr ? personRow(tp.mgr, t('Manager')) : '') + tp.agents.map(function (p) { return personRow(p); }).join('') + '</div>' : '<p class="note">' + t('Nobody is in this team yet.') + '</p>') +
       '<button class="btn ghost" type="button" data-team="' + esc(tm.id) + '">' + t('Change the manager or director') + '</button></div>';
     windows(box);
@@ -347,13 +367,13 @@
       var on0 = people.filter(function (p) { return p.active; }).length;
       return head(t('People'), t('{n} accounts, {off} switched off', { n: '<b>' + people.length + '</b>', off: '<b>' + (people.length - on0) + '</b>' })) +
         '<label class="fld adm-find"><input id="find" type="search" autocomplete="off" placeholder="' + esc(t('Find a name or an email')) + '" value=""></label>' +
-        '<div class="chips">' + [['all', t('Everyone')], ['sales', t('Sales agents')], ['sales_manager', t('Managers')], ['lead', t('Directors and CCO')], ['off', t('Switched off')]].map(function (c) { return '<button class="chip" type="button" data-f="' + c[0] + '" aria-pressed="' + (filter === c[0]) + '">' + c[1] + '</button>'; }).join('') + '</div>' +
+        peopleChips() +
         treePeople();
     }
     var on = people.filter(function (p) { return p.active; }).length;
     var html = head(t('People'), t('{n} accounts, {off} switched off', { n: '<b>' + people.length + '</b>', off: '<b>' + (people.length - on) + '</b>' })) +
       '<label class="fld adm-find"><input id="find" type="search" autocomplete="off" placeholder="' + esc(t('Find a name or an email')) + '" value="' + esc(find) + '"></label>' +
-      '<div class="chips">' + [['all', t('Everyone')], ['sales', t('Sales agents')], ['sales_manager', t('Managers')], ['lead', t('Directors and CCO')], ['off', t('Switched off')]].map(function (c) { return '<button class="chip" type="button" data-f="' + c[0] + '" aria-pressed="' + (filter === c[0]) + '">' + c[1] + '</button>'; }).join('') + '</div>';
+      peopleChips() + (filter === 'new' ? '<p class="note">' + t('Counted from {date}.', { date: dayText(OPEN_SINCE) }) + '</p>' : '');
     var quiet = find || filter !== 'all', any = false, top = html; html = '';
     /* switched off: one plain list, whoever they were */
     if (filter === 'off') {
@@ -390,32 +410,22 @@
       var admins = people.filter(function (p) { return p.role === 'admin' && p.active && showsUp(p); }).sort(byName);
       if (admins.length) { any = true; html += '<section class="card"><h2>' + t('Admins') + '</h2><div class="rows">' + admins.map(function (p) { return personRow(p); }).join('') + '</div></section>'; }
     }
-    if (!any) return top + '<p class="note center">' + t('Nobody matches.') + '</p>';
+    if (!any) return top + '<p class="note center">' + (filter === 'new' && !find ? t('Everyone has opened the app.') : t('Nobody matches.')) + '</p>';
     return top + '<div class="win tall adm-found" tabindex="0">' + html + '</div>';
   }
   function screenCompanies() {
-    /* build 127: names sales agents sent that are not on the list wait here for her; a spelling she
-       moved onto a listed company is not a company and is not listed */
-    var waiting = companies.filter(function (c) { return c.pending; });
+    /* build 226: names waiting and requests to serve a company are in the notifications (Home), not repeated here.
+       A name moved onto a listed company is not a company and is not listed. */
     var real = companies.filter(function (c) { return !c.pending && !c.merged_into; });
     /* build 139: found as the Record form finds a company (MM.nameFind, js/auth.js): the names that
        begin with what she typed first; letters inside a word only from the third letter */
     var found = MM.nameFind(real, find, function (c) { return c.name; });
     var shown = found ? found.map(function (x) { return x.item; }) : real;
     var on = real.filter(function (c) { return c.active; }).length;
-    /* build 149: sales agents who sent offers to a company she gave to others, waiting for her word */
-    var asking = asks.filter(function (a) { return a.status === 'waiting' && company(a.company_id) && person(a.person_id); });
     return head(t('Companies'), t('{n} companies, {off} switched off', { n: '<b>' + real.length + '</b>', off: '<b>' + (real.length - on) + '</b>' })) +
       /* build 211: Manage | Activity */
       an().cswitch() +
       /* build 214: the two ways to add are in the + at the top */
-      (asking.length ? '<section class="card"><h2>' + t('Asking to serve a company') + ' <em>' + asking.length + '</em></h2><p class="note">' + t('Offers sent to a company given to someone else.') + '</p><div class="rows an">' + asking.map(function (a) {
-        return '<button class="row" type="button" data-ask="' + esc(a.company_id + '|' + a.person_id) + '"><span class="nm">' + nm(person(a.person_id).name) + '</span><span class="sub">' + t('{company} · given to {names}', { company: nm(company(a.company_id).name), names: servedText(a.company_id) }) + '</span><span class="val code"><span class="adm-flag">' + t('Decide') + '</span></span></button>';
-      }).join('') + '</div></section>' : '') +
-      (waiting.length ? '<section class="card"><h2>' + t('Waiting for your approval') + ' <em>' + waiting.length + '</em></h2><p class="note">' + t('Names that are not on the list yet.') + '</p><div class="rows an">' + waiting.map(function (c) {
-        var by = person(c.proposed_by);
-        return '<button class="row" type="button" data-c="' + esc(c.id) + '"><span class="nm">' + nm(c.name) + '</span><span class="sub">' + (by ? t('Sent by {name}', { name: nm(by.name) }) : '') + '</span><span class="val code"><span class="adm-flag">' + t('Decide') + '</span></span></button>';
-      }).join('') + '</div></section>' : '') +
       /* build 198 (Muhanad: "the admin can add brokerage companies, not only by adding a list, but also adding individual companies") */
       '<label class="fld adm-find"><input id="find" type="search" autocomplete="off" placeholder="' + esc(t('Find a company')) + '" value="' + esc(find) + '"></label>' +
       /* build 217, his word on windows: the list in its own tall window (it was the page's own scroll since 214), drawn a
@@ -612,20 +622,74 @@
 
   /* ---- BUILD 214, HOME: what waits for her, this month at a glance, the jobs she does most ---- */
   function qa(k, icon, label) { return '<button class="adm-qa" type="button" data-qa="' + k + '">' + svg(icon) + '<span>' + label + '</span></button>'; }
+  /* BUILD 226 (Muhanad, 30 Nov 2026: "the notifications should appear in a different way, something that is not
+     confusing. Maybe just a slide bar that shows notification, then when it clicks there is a pop-up, a glassy
+     pop-up, and the admin can swipe and see all the requests needed"). What waits for her, one thing at a time:
+     one kind, one colour, one name, one short line. */
+  function notes() {
+    return companies.filter(function (c) { return c.pending; }).map(function (c) { var by = person(c.proposed_by); return { k: 'name', kind: t('New name'), title: c.name, line: by ? t('Sent by {name}', { name: nm(by.name) }) : '', go: function () { openPending(c); } }; })
+      .concat(asks.filter(function (a) { return a.status === 'waiting' && company(a.company_id) && person(a.person_id); }).map(function (a) { return { k: 'ask', kind: t('Wants a company'), title: person(a.person_id).name, line: nm(company(a.company_id).name) + ' · ' + t('now with {who}', { who: servedText(a.company_id) }), go: function () { openAsk(a.company_id, a.person_id); } }; }))
+      .concat(people.filter(function (p) { return p.active && p.wrong_names >= 3; }).map(function (p) { return { k: 'block', kind: t('Blocked'), title: p.name, line: t('3 wrong company names'), go: function () { openPerson(p.id); } }; }));
+  }
+  function noteDots(n, at) { var s = ''; for (var i = 0; i < n; i++) s += '<i' + (i === at ? ' class="on"' : '') + '></i>'; return n > 1 && n <= 12 ? s : ''; }
+  function noteBar() {
+    var l = notes();
+    if (!l.length) return '<section class="adm-notes adm-wait clear"><span class="nt-ok" aria-hidden="true">✓</span><b>' + t('All clear') + '</b></section>';
+    return '<section class="adm-notes adm-wait"><div class="nt-head"><span class="adm-k">' + t('Waiting for you') + '</span><b class="nt-n">' + l.length + '</b></div>' +
+      '<div class="nt-track" id="ntTrack">' + l.map(function (x, i) {
+        return '<button type="button" class="nt-item k-' + x.k + '" data-note="' + i + '"><span class="nt-kind"><i aria-hidden="true"></i>' + x.kind + '</span><span class="nt-title">' + nm(x.title) + '</span><span class="nt-go" aria-hidden="true">›</span></button>';
+      }).join('') + '</div><div class="nt-dots" id="ntDots" aria-hidden="true">' + noteDots(l.length, 0) + '</div></section>';
+  }
+  /* which card of a sideways list is in front (measured, so it reads the same right to left) */
+  function inFront(box) {
+    var mid = box.getBoundingClientRect(), best = 0, far = 1e9; mid = mid.left + mid.width / 2;
+    [].forEach.call(box.children, function (c, i) { var r = c.getBoundingClientRect(), d = Math.abs(r.left + r.width / 2 - mid); if (d < far) { far = d; best = i; } });
+    return best;
+  }
+  function slideTo(box, i, soft) {
+    var c = box.children[i]; if (!c) return;
+    var dx = c.getBoundingClientRect().left - box.getBoundingClientRect().left;
+    if (box.scrollBy) box.scrollBy({ left: dx, behavior: soft ? 'smooth' : 'auto' }); else box.scrollLeft += dx;
+  }
+  function dotsOn(dots, i) { if (dots) [].forEach.call(dots.children, function (d, k) { d.className = k === i ? 'on' : ''; }); }
+  /* the bar moves on by itself every few seconds, never while she is touching it, and not at all where motion is turned down */
+  var ticker = null, touched = 0;
+  function startBar() {
+    clearInterval(ticker); ticker = null;
+    var box = $('ntTrack'); if (!box) return;
+    box.addEventListener('scroll', function () { dotsOn($('ntDots'), inFront(box)); }, { passive: true });
+    ['pointerdown', 'touchstart', 'wheel', 'focusin'].forEach(function (k) { box.addEventListener(k, function () { touched = Date.now(); }, { passive: true }); });
+    if (box.children.length < 2 || (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
+    ticker = setInterval(function () {
+      if (!document.contains(box)) { clearInterval(ticker); return; }
+      if (document.hidden || $('sheet').classList.contains('on') || Date.now() - touched < 8000) return;
+      slideTo(box, (inFront(box) + 1) % box.children.length, true);
+    }, 4500);
+  }
+  /* the pop-up. backNote: the card she left to decide, so that she comes back to the rest; saved: a decision is
+     being written, so the pop-up waits for the new list (again) instead of showing the old one */
+  var backNote = null, saved = false;
+  function openNotes(at) {
+    var l = notes(); if (!l.length) return;
+    at = Math.max(0, Math.min(at || 0, l.length - 1)); backNote = null;
+    showSheet('<div class="nt-top"><h3>' + t('Waiting for you') + '</h3><span class="nt-count" id="ntCount" aria-live="polite"></span></div>' +
+      '<div class="nt-deck" id="ntDeck">' + l.map(function (x, i) {
+        return '<article class="nt-card k-' + x.k + '"><span class="nt-kind"><i aria-hidden="true"></i>' + x.kind + '</span><p class="nt-title">' + nm(x.title) + '</p><p class="nt-line">' + x.line + '</p><button class="btn" type="button" data-decide="' + i + '">' + t('Decide') + '</button></article>';
+      }).join('') + '</div>' +
+      (l.length > 1 ? '<div class="nt-nav"><button type="button" id="ntPrev" aria-label="' + esc(t('Previous')) + '">‹</button><div class="nt-dots" id="ntMarks" aria-hidden="true">' + noteDots(l.length, at) + '</div><button type="button" id="ntNext" aria-label="' + esc(t('Next')) + '">›</button></div>' : ''));
+    var box = $('ntDeck'), say = function () {
+      var i = inFront(box); $('ntCount').textContent = t('{n} of {total}', { n: i + 1, total: l.length }); dotsOn($('ntMarks'), i);
+      if ($('ntPrev')) { $('ntPrev').disabled = i === 0; $('ntNext').disabled = i === l.length - 1; }
+    };
+    box.addEventListener('scroll', say, { passive: true });
+    if ($('ntPrev')) { $('ntPrev').onclick = function () { slideTo(box, inFront(box) - 1, true); }; $('ntNext').onclick = function () { slideTo(box, inFront(box) + 1, true); }; }
+    box.onclick = function (e) { var b = e.target.closest('[data-decide]'); if (!b) return; var i = +b.dataset.decide; backNote = i; saved = false; l[i].go(); };
+    requestAnimationFrame(function () { slideTo(box, at, false); say(); });
+  }
   function screenHome() {
-    var waiting = companies.filter(function (c) { return c.pending; });
-    var asking = asks.filter(function (a) { return a.status === 'waiting' && company(a.company_id) && person(a.person_id); });
-    var blocked = people.filter(function (p) { return p.active && p.wrong_names >= 3; });
-    var decide = '<span class="val code"><span class="adm-flag">' + t('Decide') + '</span></span>';
-    var rows = waiting.map(function (c) { var by = person(c.proposed_by); return '<button class="row" type="button" data-c="' + esc(c.id) + '"><span class="nm">' + nm(c.name) + '</span><span class="sub">' + t('A name not on the list') + (by ? ' · ' + nm(by.name) : '') + '</span>' + decide + '</button>'; })
-      .concat(asking.map(function (a) { return '<button class="row" type="button" data-ask="' + esc(a.company_id + '|' + a.person_id) + '"><span class="nm">' + nm(person(a.person_id).name) + '</span><span class="sub">' + t('Asks to serve {company}', { company: nm(company(a.company_id).name) }) + '</span>' + decide + '</button>'; }))
-      .concat(blocked.map(function (p) { return '<button class="row" type="button" data-p="' + esc(p.id) + '"><span class="nm">' + nm(p.name) + '</span><span class="sub">' + t('Blocked after 3 wrong spellings') + '</span>' + decide + '</button>'; }));
-    var n = rows.length, today = '';
+    var today = '';
     try { today = new Intl.DateTimeFormat(LOCALE, { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Africa/Cairo' }).format(new Date()); } catch (e) { /* no date line */ }
-    return head(t('Home'), today ? '<bdi>' + esc(today) + '</bdi>' : '') +
-      '<section class="adm-top adm-wait"><p class="adm-k">' + t('Waiting for you') + '</p>' +
-      (n ? '<p class="adm-big">' + n + ' <small>' + (n === 1 ? t('decision') : t('decisions')) + '</small></p><div class="rows an">' + rows.join('') + '</div>'
-        : '<p class="adm-big adm-clear">' + t('All clear') + '</p><p class="note">' + t('Nothing is waiting for your decision.') + '</p>') + '</section>' +
+    return head(t('Home'), today ? '<bdi>' + esc(today) + '</bdi>' : '') + noteBar() +
       an().glance() +
       '<section class="card adm-quickcard"><h2>' + t('Quick actions') + '</h2><div class="adm-quick">' +
         qa('reports', 'analysis', t('Make a report')) + qa('person', 'people', t('Add a person')) + qa('company', 'companies', t('Add a company')) + qa('history', 'fix', t('Correct an entry')) + qa('entry', 'plus', t('Add a missing entry')) +
@@ -646,9 +710,10 @@
     var keep = document.activeElement && document.activeElement.id === 'find';
     $('scr').innerHTML = tab === 'home' ? screenHome() : tab === 'analysis' ? an().screen() : tab === 'people' ? screenPeople() : tab === 'companies' ? (an().activity() ? an().companies() : screenCompanies()) : tab === 'history' ? en().screen() : tab === 'reports' ? rp().screen() : tab === 'plans' ? screenPlans() : screenMe();
     $('scr').insertAdjacentHTML('beforeend', FOOT);
-    windows($('scr')); if (!an().engine()) listInit(); edges(); an().mounted();
+    windows($('scr')); if (!an().engine()) listInit(); edges(); an().mounted(); startBar();
+    var waits = notes().length;
     $('tab').innerHTML = TABS.map(function (x) {
-      return '<button type="button" data-tab="' + x[0] + '"' + ((tab === 'history' ? 'home' : tab === 'reports' ? rp().tab() : tab) === x[0] ? ' aria-current="page"' : '') + '>' + svg(x[0]) + '<span>' + t(x[1]) + '</span></button>';
+      return '<button type="button" data-tab="' + x[0] + '"' + ((tab === 'history' ? 'home' : tab === 'reports' ? rp().tab() : tab) === x[0] ? ' aria-current="page"' : '') + '>' + svg(x[0]) + (x[0] === 'home' && waits ? '<b class="tab-n">' + waits + '</b>' : '') + '<span>' + t(x[1]) + '</span></button>';
     }).join('');
     $('tab').className = 'tab ' + ['', '', 'two', 'three', 'four', 'five', 'six'][TABS.length];
     $('tab').hidden = false;
@@ -675,6 +740,8 @@
   function closeSheet() {
     FL = null; an().shutGlass();
     $('sheet').classList.remove('on'); $('veil').classList.remove('on');
+    /* build 226: a decision opened from the notifications goes back to the ones still waiting */
+    if (backNote != null && !saved) { var at = backNote; backNote = null; if (notes().length) { openNotes(at); return; } }
     /* build 209: a person opened from a team's pane of glass goes back to that pane */
     if (backTo) { var b = backTo; backTo = null; if (team(b)) { openTeamGlass(b); return; } }
     document.documentElement.classList.remove('is-locked');
@@ -743,10 +810,11 @@
     call.then(function (r) {
       btn.disabled = false;
       if (r.status >= 300) return bad(why(r));
+      if (backNote != null) saved = true;
       then(r.body);
     }, function () { btn.disabled = false; bad(t('No connection. Try again when you are online.')); });
   }
-  function again(msg) { return load().then(function () { draw(); if (msg) toast(msg); }); }
+  function again(msg) { return load().then(function () { draw(); if (backNote != null && saved) { var at = backNote; backNote = null; saved = false; if (notes().length) openNotes(at); } if (msg) toast(msg); }); }
 
   function teamOptions(chosen, none) {
     return (none ? '<option value="">' + none + '</option>' : '') + teams.map(function (x) { return '<option value="' + esc(x.id) + '"' + (x.id === chosen ? ' selected' : '') + '>' + esc(teamLabel(x)) + '</option>'; }).join('');
@@ -823,6 +891,7 @@
       '<div class="facts"><div><span>' + t('Sign-in email') + '</span><b><bdi>' + esc(p.email) + '</bdi></b></div><div><span>' + t('Team') + '</span><b>' + (tm ? nm(teamLabel(tm)) : t('Not in a team')) + '</b></div>' +
       (p.staff_code ? '<div><span>' + t('Staff code') + '</span><b>' + nm(p.staff_code) + '</b></div>' : '') +
       '<div><span>' + t('Account') + '</span><b>' + (p.active ? (p.must_change_password ? t('On. Still using the first password.') : t('On')) : t('Switched off on {date}', { date: '<bdi>' + esc(p.left_on || '') + '</bdi>' })) + '</b></div>' +
+      (opened && p.active ? '<div><span>' + t('Last opened') + '</span><b>' + (opened[p.id] ? '<bdi>' + esc(whenAt(opened[p.id])) + '</bdi>' : t('Not since {date}', { date: '<bdi>' + esc(dayText(OPEN_SINCE)) + '</bdi>' })) + '</b></div>' : '') +
       /* build 127: three company names that were listed companies spelled differently block new names */
       (p.wrong_names > 0 ? '<div><span>' + t('New company names') + '</span><b>' + (p.wrong_names >= 3 ? t('Blocked after 3 wrong spellings') : t('Wrong spellings: {n} of 3', { n: p.wrong_names })) + '</b></div>' : '') + '</div>' +
       '<p class="note bad" id="aErr" hidden></p>' +
@@ -957,6 +1026,65 @@
     });
   }
 
+  /* BUILD 226 (Muhanad, 29 Nov 2026: when two listed companies turn out to be one, the admin joins them, "all the
+     data under one name"). Three steps: the other name, which one stays, then what will move and why. The store
+     counts first (it changes nothing), keeps the reason and every id that moved, and one of the two has to be a
+     company that is switched on, because that is the one that can stay. */
+  function joinable(c) { return companies.filter(function (x) { return x.id !== c.id && !x.pending && !x.merged_into && (c.active || x.active); }); }
+  /* the reasons, for the Arabic check: t('Listed twice') t('The company changed its name') */
+  var JOIN_WHY = ['Listed twice', 'The company changed its name'];
+  function openJoin(c) {
+    var list = joinable(c), other = null, keep = null, gone = null, why = '', asked = 0;
+    flow(nm(c.name), t('Two names, one company'), [
+      { label: t('Other name'), q: t('Which company is the same as this one?'), choose: true,
+        html: '<label class="fld adm-find"><input id="aJoinFind" type="search" autocomplete="off" placeholder="' + esc(t('Find a company')) + '"></label><div class="fl-list" id="aJoinList"></div>',
+        pick: function (b) { other = company(b.dataset.flJoin); },
+        check: function () { return other ? null : t('Choose which company it is.'); } },
+      { label: t('Which stays'), q: t('Which name stays?'), choose: true, html: '<div class="fl-list" id="aJoinKeep"></div>',
+        show: function () {
+          $('aJoinKeep').innerHTML = [c, other].filter(function (x) { return x.active; }).map(function (x) { return choice('data-fl-keep', x.id, nm(x.name), t('Given to') + ': ' + servedText(x.id), x === keep); }).join('');
+        },
+        pick: function (b) { keep = company(b.dataset.flKeep); gone = keep === c ? other : c; },
+        check: function () { return keep ? null : t('Choose which company it is.'); } },
+      { label: t('Check'), last: true, q: t('Check, then join them'),
+        html: '<div class="fl-step" id="aJoinSum"><p class="note">' + t('Reading…') + '</p></div><p class="fl-q">' + t('Why are they joined?') + '</p><div class="fl-list" id="aJoinWhy">' + JOIN_WHY.map(function (w) { return choice('data-fl-why', w, t(w), '', false); }).join('') + '</div>' +
+          '<label class="fld">' + t('Something else') + '<input id="aJoinOwn" type="text" maxlength="200" autocomplete="off"></label><button class="btn adm-danger-solid" type="button" id="aJoinGo" disabled>' + t('Join them') + '</button>',
+        pick: function (b) { why = b.dataset.flWhy; $('aJoinOwn').value = ''; },
+        show: function () {
+          var n = ++asked, from = gone, to = keep;
+          $('aJoinGo').disabled = true; $('aJoinSum').innerHTML = '<p class="note">' + t('Reading…') + '</p>';
+          rpc('mm_admin_join_companies', { p_company: from.id, p_into: to.id, p_dry: true }).then(function (r) {
+            if (n !== asked || !$('aJoinSum') || from !== gone || to !== keep) return;
+            if (r.status >= 300 || !r.body) { $('aJoinSum').innerHTML = ''; return bad(why_(r)); }
+            var k = r.body, names = { from: nm(from.name), keep: nm(to.name) };
+            var rows = [['Entries that move', k.entries], ['Special requests', k.requests], ['Orientations and workshops', k.visits], ['Meetings', k.meetings], ['Reservations', k.reservations], ['Contracts', k.contracts]]
+              .filter(function (x, i) { return !i || x[1] > 0; });
+            $('aJoinSum').innerHTML = '<div class="facts"><div><span>' + t('Stays') + '</span><b>' + names.keep + '</b></div><div><span>' + t('Leaves the list') + '</span><b>' + names.from + '</b></div>' +
+              rows.map(function (x) { return '<div><span>' + t(x[0]) + '</span><b>' + Number(x[1] || 0) + '</b></div>'; }).join('') + '</div>' +
+              (k.given ? '<p class="note">' + t('{keep} keeps its own sales agents.', names) + '</p>' : '') +
+              (k.kept_given ? '<p class="note">' + t('{keep} stays with {who}.', { keep: names.keep, who: servedText(to.id) }) + '</p>' : '') +
+              '<p class="note">' + t('This cannot be undone here.') + '</p>';
+            $('aJoinGo').disabled = false;
+          }, function () { if (n === asked) { $('aJoinSum').innerHTML = ''; bad(t('No connection. Try again when you are online.')); } });
+        } }
+    ], [t('Other name'), t('Which stays'), t('Check')]);
+    var fill = function () {
+      var q = $('aJoinFind').value, f = MM.nameFind(list, q, function (x) { return x.name; }), shown = f ? f.map(function (x) { return x.item; }) : list;
+      $('aJoinList').innerHTML = shown.slice(0, 30).map(function (x) { return choice('data-fl-join', x.id, nm(x.name), x.active ? '' : t('Switched off'), x === other); }).join('') +
+        (shown.length > 30 ? '<p class="note">' + t('{n} more. Type to narrow the list.', { n: shown.length - 30 }) + '</p>' : '') + (shown.length ? '' : '<p class="note">' + t('No company matches.') + '</p>');
+    };
+    fill();
+    $('aJoinFind').addEventListener('input', fill);
+    $('aJoinOwn').addEventListener('input', function () { why = ''; [].forEach.call($('aJoinWhy').children, function (x) { x.setAttribute('aria-pressed', 'false'); }); $('aErr').hidden = true; });
+    $('aJoinGo').addEventListener('click', function () {
+      var reason = why || $('aJoinOwn').value.replace(/\s+/g, ' ').trim(), from = gone, to = keep;
+      if (reason.length < 3) return bad(t('Tap a reason, or write one.'));
+      send($('aJoinGo'), rpc('mm_admin_join_companies', { p_company: from.id, p_into: to.id, p_reason: reason, p_dry: false }), function () {
+        closeSheet(); an().refresh(); rp().changed(); again(t('{from} is now under {keep}.', { from: from.name, keep: to.name }));
+      });
+    });
+  }
+
   /* build 214: the + on Companies: one company or a list */
   function openAddChoice() {
     showSheet('<div><h3>' + t('Add to the list') + '</h3></div><div class="form">' +
@@ -992,9 +1120,11 @@
       '<p class="note bad" id="aErr" hidden></p><button class="btn" type="button" id="aSave">' + (c ? t('Save the name') : t('Add the company')) + '</button>' +
       (c ? '<p class="sec">' + t('Who serves it') + '</p><div class="facts"><div><span>' + t('Given to') + '</span><b>' + servedText(c.id) + '</b></div></div><button class="btn ghost" type="button" id="aWhoGo">' + t('Choose who serves it') + '</button>' +
         '<button class="btn ghost" type="button" data-rp-from="company:' + esc(c.id) + '">' + t('Make its report') + '</button>' +
+        (joinable(c).length ? '<button class="btn ghost" type="button" id="aJoin">' + t('Join with another company') + '</button>' : '') +
         '<p class="sec">' + t('At this company') + '</p><div id="aPort"><p class="note">' + t('Reading…') + '</p></div>' : '') +
       (c ? '<button class="btn ghost' + (c.active ? ' adm-danger' : '') + '" type="button" id="aOnOff">' + (c.active ? t('Switch this company off') : t('Switch this company on again')) + '</button>' : '') + '</div>');
     if (c) { portfolio(c); $('aWhoGo').addEventListener('click', function () { openServe(c); }); }
+    if ($('aJoin')) $('aJoin').addEventListener('click', function () { openJoin(c); });
     if ($('aWho')) $('aWho').addEventListener('click', function (e) {
       var b = e.target.closest('[data-who]'); if (!b) return;
       [].forEach.call($('aWho').children, function (x) { x.setAttribute('aria-pressed', String(x === b)); });
@@ -1287,6 +1417,7 @@
       if (st.choose) setTimeout(function () { if (FL && FL.steps[FL.at] === st) flowNext(); }, 180);
       return;
     }
+    if (hit('data-note')) { openNotes(+hit('data-note').dataset.note); return; }
     if (hit('data-addc')) { if (hit('data-addc').dataset.addc === 'list') openLoad(); else openNewCompany(); return; }
     if (e.target.closest('#toMe')) { tab = 'me'; find = ''; draw(); window.scrollTo(0, 0); return; }
     if (hit('data-go-tab')) { tab = hit('data-go-tab').dataset.goTab; find = ''; if (tab === 'history') en().opened(); draw(); window.scrollTo(0, 0); return; }

@@ -353,7 +353,18 @@
       X.edges();
     }
     function post(fn, b, ok, bad) { X.rpc(fn, b).then(function (r) { if (r.status >= 300) return bad(X.why(r)); ok(Array.isArray(r.body) ? r.body[0] : r.body); }, function () { bad(t('No connection. Try again when you are online.')); }); }
-    function offerExtras(key) { var l = parts(key), u = l.length === 1 && unit(l[0].c), f = unit(l[0] && l[0].c); return { product: f ? f.p : ED.e.product || null, area: u ? u.u.area || null : null, value: u ? u.u.listPrice || null : null }; }
+    /* build 226: what each unit is goes with her offer, as on a sales agent's send (build 221). The price on the
+       sheet is today's, so it is kept only for an offer dated today: an older price is never guessed. */
+    function offerExtras(key, date) {
+      var l = parts(key), u = l.length === 1 && unit(l[0].c), f = unit(l[0] && l[0].c), today = date === nowCairo().d;
+      var facts = l.map(function (x) {
+        var s = unit(x.c); if (!s) return null;
+        var price = s.u.listPrice || s.u.finalPrice, fl = s.u.floor && MM.inventory.floorId ? MM.inventory.floorId(s.u.floor) : '';
+        return { c: s.c, t: s.p, b: s.u.building || undefined, f: fl || s.u.floor || undefined, a: s.u.area > 0 ? s.u.area : undefined, v: today && price > 0 ? price : undefined };
+      }).filter(Boolean);
+      return { product: f ? f.p : ED.e.product || null, area: u ? u.u.area || null : null, value: u && today ? u.u.listPrice || null : null, units: facts };
+    }
+    function codesOf(key) { return parts(key).map(function (x) { return x.c; }).sort().join('+'); }
     function payload(df) {
       var d = ED.d, c = {}, has = function (f) { return df.some(function (x) { return x.f === f; }); };
       if (has('kind') && ED.e.kind !== 'offer') c.kind = d.type;
@@ -361,7 +372,11 @@
       if (has('person')) c.person_id = d.who;
       if (has('person2') && d.type !== 'meeting') c.person2_id = d.who2 || null;
       if (has('date')) c.on_date = d.date; if (has('time')) c.at_min = d.min;
-      if (has('units')) { var x = offerExtras(d.key); c.offer_key = d.key; c.product = x.product; c.area = x.area; c.value = x.value; }
+      if (has('units')) {
+        var x = offerExtras(d.key, d.date); c.offer_key = d.key; c.product = x.product; c.area = x.area; c.value = x.value; c.units = x.units;
+        /* only a plan changed: the same units keep the figures they were saved with */
+        if (ED.e.kind === 'offer' && codesOf(d.key) === codesOf(keyOf(ED.e))) { c.product = ED.e.product; c.area = ED.e.area; c.value = ED.e.value; }
+      }
       if (has('channel')) c.channel = d.via;
       if (has('unit')) { var u = unit(d.unit); c.unit_code = d.unit; c.product = u ? u.p : null; c.area = u ? u.u.area || null : null; }
       if (has('price')) c.value = d.price;
@@ -398,9 +413,9 @@
       };
     }
     function addIt() {
-      var d = ED.d, u = unit(d.unit), x = d.key ? offerExtras(d.key) : null, btn = $('eGo');
+      var d = ED.d, u = unit(d.unit), x = d.key ? offerExtras(d.key, d.date) : null, btn = $('eGo');
       var p = { client_ref: ED.ref, kind: d.type === 'broadcast' ? 'offer' : d.type, company_id: d.co || null, person_id: d.who, person2_id: d.who2 || null, on_date: d.date, at_min: d.min };
-      if (x) { p.offer_key = d.key; p.channel = d.via; p.product = x.product; p.area = x.area; p.value = x.value; }
+      if (x) { p.offer_key = d.key; p.channel = d.via; p.product = x.product; p.area = x.area; p.value = x.value; p.units = x.units; }
       if (d.unit) { p.unit_code = d.unit; p.product = u ? u.p : null; p.area = u ? u.u.area || null : null; p.value = d.price; }
       if (d.type === 'contract') { p.plan = d.plan; p.plan_down = d.pd; p.plan_years = d.py; }
       if (d.type === 'meeting') p.online = d.online;

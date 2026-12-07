@@ -74,7 +74,8 @@
   var openList = [], soonList = [];
 
   projects.forEach(function (p) {
-    if (MM.auth.maySell(p.id)) openList.push(p); else soonList.push(p);
+    /* build 227: a project marked listed:false (h:rs) has no card here unless it can be sold */
+    if (MM.auth.maySell(p.id)) openList.push(p); else if (p.listed !== false) soonList.push(p);
   });
 
   /* In Mark order — "1st Mark of Distinction" before "2nd". A project
@@ -251,12 +252,12 @@
     /* build 130: what the tap will need (the project page, its scripts, the pictures it opens on) is
        asked for now, while the card is being read: MM.warmNext in js/brand.js. */
     var first = [];
-    if (p.aerial && p.aerial.img) first.push(p.aerial.img);
+    if (p.aerial && (p.aerial.rest || p.aerial.img)) first.push(p.aerial.rest || p.aerial.img);   /* build 227: the chooser opens on rest */
     (p.lines || []).forEach(function (l) {
       if (l.released !== true) return;
       var v = l.visual || {};
       /* its lights on the aerial, and the picture and logo its card wears */
-      [l.lit, l.img, v.post, v.render, v.logo, l.mark && l.mark.logo].forEach(function (u) { if (u) first.push(u); });
+      [(p.aerial && p.aerial.rest && l.restLit) || l.lit, l.img, v.post, v.render, v.logo, l.mark && l.mark.logo].forEach(function (u) { if (u) first.push(u); });
     });
     if (!first.length && p.render) first.push(p.render);
     MM.warmNext(a.getAttribute('href'), first);

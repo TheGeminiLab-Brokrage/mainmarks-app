@@ -171,14 +171,14 @@
     var hero = el('section', 'p-hero is-aerial');
     var stage = el('div', 'a-stage');
     var base = new Image();
-    base.src = p.aerial.img;
+    base.src = p.aerial.rest || p.aerial.img;     /* build 227: no lights, black and white, until a card is chosen */
     base.alt = t('{name} — aerial view of the complex', { name: p.name });
     base.className = 'a-img';
     stage.appendChild(base);
     lines.forEach(function (l) {
-      if (!l.lit) return;
+      if (!(l.restLit || l.lit)) return;
       var im = new Image();
-      im.src = l.lit;                          /* loaded now: a light that arrives late is no light */
+      im.src = (p.aerial.rest && l.restLit) || l.lit;   /* build 227: the line's light alone on the grey night */                          /* loaded now: a light that arrives late is no light */
       im.alt = '';
       im.setAttribute('aria-hidden', 'true');
       im.className = 'a-img a-lit';

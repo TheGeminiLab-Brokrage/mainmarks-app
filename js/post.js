@@ -120,7 +120,7 @@
      every line; the line's name is its card's ("Commercial units", "Premium offices with view"...). */
   var SQ = '🟧 ';
   var LINE_AR = { 'Commercial units': 'الوحدات التجارية', 'Administrative units': 'الوحدات الإدارية', 'Premium offices with view': 'مكاتب بإطلالة مميزة',
-    'Clinical units': 'الوحدات الطبية', 'Serviced apartments': 'الشقق الفندقية' };
+    'Clinical units': 'الوحدات الطبية', 'Serviced apartments': 'الوحدات الفندقية' };
   var NEW = {
     en: {
       line: function (n) { return String(n).toUpperCase(); },
