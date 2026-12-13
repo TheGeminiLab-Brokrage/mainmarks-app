@@ -1289,3 +1289,6 @@ body.adm-page .card.rp .row .sub { overflow-wrap: anywhere; }
 .pg230[aria-pressed="true"] i::after { content: '✓'; color: #000; font-size: 12px; font-weight: 800; line-height: 1; }
 .pg230[aria-pressed="false"] { color: var(--mut); }
 .pg230:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
+
+/* build 231: a small second line under a go-button's words ("Effective companies" / "brought a meeting") */
+.go span small { display: block; font-size: 12px; font-weight: 500; opacity: .7; margin-top: 1px; }

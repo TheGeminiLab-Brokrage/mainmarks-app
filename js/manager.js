@@ -1233,7 +1233,8 @@
     function noMeetCount() { return book.filter(function (c) { return c.noMeet; }).length; }
     function cardLook() {
       return '<section class="card"><h2>' + t('Worth a look') + ' <em>' + t('as of today') + '</em></h2><div>' +
-        [['quiet', t('Gone quiet'), count4.quiet], ['nomeet', t('Many requests, no meeting'), noMeetCount()], ['never', t('Never asked'), count4.never], ['fresh', t('New in these dates'), A.fresh.length]].map(function (g, i) { return '<button class="go' + (i ? '' : ' first') + '" type="button" data-go="' + g[0] + '"><span>' + g[1] + '</span><b>' + g[2] + '</b></button>'; }).join('') + '</div></section>';
+        /* build 231 (Muhanad, 13 Dec 2026: "we had something called effective companies, I can't find it"): first in the list */
+        [['effective', t('Effective · brought a meeting'), A.effective], ['quiet', t('Gone quiet'), count4.quiet], ['nomeet', t('Many requests, no meeting'), noMeetCount()], ['never', t('Never asked'), count4.never], ['fresh', t('New in these dates'), A.fresh.length]].map(function (g, i) { return '<button class="go' + (i ? '' : ' first') + '" type="button" data-go="' + g[0] + '"><span>' + g[1] + '</span><b>' + g[2] + '</b></button>'; }).join('') + '</div></section>';
     }
     function fate(e) { return e.k === 'cancel' ? ' · ' + WHYL[e.why] : e.k !== 'reservation' ? '' : e.end === 'cancel' ? ' · ' + t('later cancelled, {date}', { date: fmt(e.endD) }) : e.end === 'contract' ? ' · ' + t('became a contract') : ' · ' + t('still open'); }
     function dealRow(e) {
@@ -2306,7 +2307,7 @@
         }).join('') + '</div>' +
         '<div class="two186"><button type="button" class="mini186" data-s="orientation"><b>' + n.orientation + '</b><span>' + t('Orientations') + '</span>' + (n.orientation ? '<small>' + t('{n} led to a request', { n: A.led.orientation }) + '</small>' : '') + '</button>' +
         '<button type="button" class="mini186" data-s="workshop"><b>' + n.workshop + '</b><span>' + t('Workshops') + '</span>' + (n.workshop ? '<small>' + t('{n} led to a meeting', { n: A.led.workshop }) + '</small>' : '') + '</button></div>' +
-        '<button class="go" type="button" data-go="effective"><span>' + t('Companies that brought a meeting') + '</span><b>' + eff + '</b></button></section>';
+        '<button class="go" type="button" data-go="effective"><span>' + t('Effective companies') + '<small>' + t('brought a meeting') + '</small></span><b>' + eff + '</b></button></section>';
     }
     function my186() { return head186() + card186Sales() + card186Curve() + card186Reach() + card186Ring() + card186Path() + cardEntered(); }
 

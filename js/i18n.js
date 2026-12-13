@@ -803,6 +803,9 @@
     'Send {b} offers to your broker groups today.': 'أرسل {b} عروض إلى مجموعات الوسطاء اليوم.',
     'How it counts': 'طريقة الحساب',
     'Companies that brought a meeting': 'شركات أثمرت اجتماعاً',
+    /* build 231 */
+    'Effective · brought a meeting': 'الشركات الفعّالة · أثمرت اجتماعاً',
+    'brought a meeting': 'أثمرت اجتماعاً',
     'Time': 'الوقت',
     'other': 'آخر',
     'Effective': 'الفعّالة',
