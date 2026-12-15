@@ -516,6 +516,9 @@ html.is-locked .tab, html.is-locked .fab { opacity: 0; visibility: hidden; trans
 /* THE COMPANIES LIST OPENS ON ITS FIRST SIX AND SCROLLS INSIDE ITSELF, like the payment schedule. The
    height is set by js/manager.js (listFit) to end where the seventh row starts; the one here stands
    until it has. The heading of the columns is outside the box, so it stays in place. */
+/* build 236: a scrolling list is plain stacked blocks, not a grid: iPhone Safari squeezed the grid rows to 48 px and the status line ran over the next company */
+.rows.inbox { display: block; }
+.rows.inbox > .row + .row { margin-top: 2px; }
 .rows.inbox { max-height: 420px; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; scrollbar-width: thin; scrollbar-color: var(--edge) transparent; padding-inline-end: 10px; }
 .rows.inbox:focus-visible { outline: 2px solid var(--acc); outline-offset: 3px; border-radius: 6px; }
 .inbox-hint { margin: 0; padding-top: 10px; border-top: 1px solid var(--edge); font-size: 11px; letter-spacing: .06em; color: var(--faint); }
