@@ -949,25 +949,52 @@
   }
 
   function openEdit(p) {
-    var role = p.role, self = p.id === session.id;
+    var role = p.role, self = p.id === session.id, curTeam = team(p.team_id);
     showSheet('<div><h3>' + nm(p.name) + '</h3><p class="role">' + t('The sign-in email does not change. What this person sees follows the role chosen here.') + '</p></div><div class="form">' +
       (self ? '' : roleChips(role)) +
       '<label class="fld">' + t('Full name, in English letters') + '<input id="aName" type="text" autocomplete="off" value="' + esc(p.name) + '"></label>' +
       '<label class="fld">' + t('Job title') + '<input id="aTitle" type="text" autocomplete="off" value="' + esc(p.title) + '"></label>' +
       '<label class="fld" id="aTeamBox">' + t('Team') + '<select id="aTeam">' + teamOptions(p.team_id, t('Not in a team')) + '</select></label>' +
+      /* a manager sits under a director: the director, then a team he chooses; nothing is chosen for the admin */
+      '<label class="fld" id="aDirBox">' + t('Its director') + '<select id="aDirE"><option value="">' + t('No director yet') + '</option>' + people.filter(function (x) { return x.active && x.role === 'director'; }).sort(byName).map(function (x) { return '<option value="' + esc(x.id) + '"' + (curTeam && curTeam.director_id === x.id ? ' selected' : '') + '>' + esc(x.name) + '</option>'; }).join('') + '</select></label>' +
+      '<label class="fld" id="aMtBox">' + t('Which team will they lead?') + '<select id="aMt"></select></label>' +
       '<p class="note">' + t('Moving a person to another team moves everything they recorded with them: the new manager sees it, the old manager no longer does.') + '</p>' +
       '<p class="note bad" id="aErr" hidden></p><button class="btn" type="button" id="aSave">' + t('Save') + '</button></div>');
     if ($('aRole')) $('aRole').addEventListener('click', function (e) {
       var b = e.target.closest('[data-role]'); if (!b) return;
       role = b.dataset.role;
       Array.prototype.forEach.call($('aRole').children, function (c) { c.setAttribute('aria-pressed', c === b); });
-      $('aTeamBox').hidden = !!NO_TEAM[role];
+      show();
     });
-    $('aTeamBox').hidden = !!NO_TEAM[role];
+    /* the manager's team list follows the director chosen: his own team, that director's teams with no manager, a new team, or none */
+    function mtFill() {
+      var d = $('aDirE').value || null, mine = curTeam && curTeam.manager_id === p.id ? curTeam : null;
+      var free = teams.filter(function (x) { return !x.manager_id && (x.director_id || null) === d; }).sort(byTeamOrder);
+      $('aMt').innerHTML = (mine ? '<option value="' + esc(mine.id) + '" selected>' + esc(teamLabel(mine)) + '</option>' : '') +
+        free.map(function (x) { return '<option value="' + esc(x.id) + '">' + esc(teamLabel(x)) + ' · ' + esc(t('No manager yet')) + '</option>'; }).join('') +
+        '<option value="new">' + esc(t('A new team')) + '</option><option value="">' + esc(t('Not in a team')) + '</option>';
+      if (!mine) $('aMt').value = '';
+    }
+    function show() {
+      var mgr = role === 'sales_manager';
+      $('aTeamBox').hidden = mgr || !!NO_TEAM[role]; $('aDirBox').hidden = !mgr; $('aMtBox').hidden = !mgr;
+      if (mgr) mtFill();
+    }
+    $('aDirE').addEventListener('change', mtFill);
+    show();
     $('aSave').addEventListener('click', function () {
-      var name = $('aName').value.replace(/\s+/g, ' ').trim(), teamId = NO_TEAM[role] ? null : $('aTeam').value || null;
+      var name = $('aName').value.replace(/\s+/g, ' ').trim(), mgr = role === 'sales_manager', teamId = NO_TEAM[role] || mgr ? null : $('aTeam').value || null;
       if (!name) return bad(t('Enter the name.'));
       if (role === 'sales' && !teamId) return bad(t('Choose the team.'));
+      if (mgr) {
+        var dir = $('aDirE').value || null, pick = $('aMt').value, mine = curTeam && curTeam.manager_id === p.id ? curTeam : null, steps = [];
+        steps.push(function () { return rpc('mm_admin_set_person', { p_person: p.id, p_name: name, p_title: $('aTitle').value.trim(), p_role: role, p_team: pick && pick !== 'new' ? pick : null }); });
+        if (mine && pick !== mine.id) steps.push(function () { return rpc('mm_admin_set_team', { p_team: mine.id, p_manager: null, p_director: mine.director_id || null }); });
+        if (pick === 'new') steps.push(function () { return rpc('mm_admin_add_team', { p_name: 'Team ' + name, p_manager: p.id, p_director: dir }); });
+        else if (pick) steps.push(function () { return rpc('mm_admin_set_team', { p_team: pick, p_manager: p.id, p_director: dir }); });
+        var run = function (i) { return steps[i]().then(function (r) { return r.status >= 300 || i + 1 >= steps.length ? r : run(i + 1); }); };
+        return send($('aSave'), run(0), function () { closeSheet(); again(t('Saved.')); });
+      }
       send($('aSave'), rpc('mm_admin_set_person', { p_person: p.id, p_name: name, p_title: $('aTitle').value.trim(), p_role: role, p_team: teamId }), function () { closeSheet(); again(t('Saved.')); });
     });
   }
