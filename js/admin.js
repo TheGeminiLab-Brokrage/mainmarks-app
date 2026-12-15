@@ -842,7 +842,7 @@
   /* the keys, for the Arabic check: t('Sees their own activity only.') t('Sees their own team only.') t('Sees the teams they lead.') t('Sees every team.') t('Sees everything and can change every account.') */
   var ROLE_WHAT = { sales: 'Sees their own activity only.', sales_manager: 'Sees their own team only.', director: 'Sees the teams they lead.', cco: 'Sees every team.', admin: 'Sees everything and can change every account.' };
   function openAddPerson() {
-    var role = null, teamId = null, touched = false;
+    var role = null, teamId = null, touched = false, dirId = null, mgrTeam;
     if (!teams.length) return openTeam(null, t('Make the first team, then add its people.'));
     function suggest() { if (!touched && role) $('aEmail').value = suggestEmail($('aName').value, role); }
     flow(t('Add a person'), '', [
@@ -856,30 +856,53 @@
       { label: t('Name'), q: t('Who are they?'), html: '<label class="fld">' + t('Full name, in English letters') + '<input id="aName" type="text" autocomplete="off" autocapitalize="words" spellcheck="false"></label>' +
           '<div class="range"><label class="fld">' + t('Job title') + '<input id="aTitle" type="text" autocomplete="off"></label><label class="fld">' + t('Staff code') + '<input id="aStaff" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="MMD"></label></div>',
         check: function () { return $('aName').value.trim() ? null : t('Enter the name.'); } },
-      { label: t('Team'), q: t('Which team are they in?'), choose: true, skip: function () { return !!NO_TEAM[role]; },
-        html: teams.slice().sort(byTeamOrder).map(function (x) { var d = person(x.director_id); return choice('data-fl-team', x.id, nm(teamLabel(x)), d ? nm(d.name) : '', false); }).join('') +
-          choice('data-fl-team', '', t('No team yet'), t('For a manager whose team is not made yet.'), false),
+      /* a manager sits under a director, never under a team: the director first, then a team he chooses (or makes, or leaves for later) */
+      { label: t('Team'), dot: 2, q: t('Which director do they report to?'), choose: true, skip: function () { return role !== 'sales_manager'; },
+        html: people.filter(function (p) { return p.active && p.role === 'director'; }).sort(byName).map(function (p) { return choice('data-fl-dir', p.id, nm(p.name), '', false); }).join('') +
+          choice('data-fl-dir', '', t('No director yet'), '', false),
+        pick: function (b) { dirId = b.dataset.flDir || null; mgrTeam = undefined; } },
+      { label: t('Team'), dot: 2, q: t('Which team will they lead?'), choose: true, skip: function () { return role !== 'sales_manager'; },
+        html: '<div id="aMgrTeams"></div>',
+        show: function () {
+          var d = person(dirId), free = teams.filter(function (x) { return !x.manager_id && (x.director_id || null) === dirId; }).sort(byTeamOrder);
+          $('aMgrTeams').innerHTML = free.map(function (x) { return choice('data-fl-mt', x.id, nm(teamLabel(x)), t('No manager yet'), false); }).join('') +
+            choice('data-fl-mt', 'new', t('A new team'), d ? t('Made now, under {name}.', { name: nm(d.name) }) : t('Made now, with no director yet.'), false) +
+            choice('data-fl-mt', 'later', t('Not yet'), t('Choose their team later. The director is saved only with a team.'), false);
+        },
+        pick: function (b) { mgrTeam = b.dataset.flMt; } },
+      { label: t('Team'), dot: 2, q: t('Which team are they in?'), choose: true, skip: function () { return role !== 'sales'; },
+        html: teams.slice().sort(byTeamOrder).map(function (x) { var d = person(x.director_id); return choice('data-fl-team', x.id, nm(teamLabel(x)), d ? nm(d.name) : '', false); }).join(''),
         pick: function (b) { teamId = b.dataset.flTeam || null; },
         check: function () { return role === 'sales' && !teamId ? t('A sales agent needs a team.') : null; } },
-      { label: t('Account'), last: true, q: t('Check and make the account'),
+      { label: t('Account'), dot: 3, last: true, q: t('Check and make the account'),
         html: '<div class="facts" id="aSum"></div><label class="fld">' + t('Sign-in email') + '<input id="aEmail" type="email" dir="ltr" autocomplete="off" autocapitalize="off" spellcheck="false"></label>' +
           '<p class="note">' + t('The password is made for you and shown once.') + '</p><button class="btn" type="button" id="aSave">' + t('Make the account') + '</button>',
         show: function () {
-          var tm = NO_TEAM[role] ? null : team(teamId);
+          var tm = NO_TEAM[role] || role === 'sales_manager' ? null : team(teamId), mt = role === 'sales_manager' ? (mgrTeam && mgrTeam !== 'new' && mgrTeam !== 'later' ? team(mgrTeam) : null) : null, dr = person(dirId);
+          var mgrLine = role !== 'sales_manager' ? '' : '<div><span>' + t('Director') + '</span><b>' + (mt && mt.director_id ? nm(person(mt.director_id).name) : dr ? nm(dr.name) : t('No director yet')) + '</b></div><div><span>' + t('Team') + '</span><b>' + (mt ? nm(teamLabel(mt)) : mgrTeam === 'new' ? t('A new team') : t('No team yet')) + '</b></div>';
           $('aSum').innerHTML = '<div><span>' + t('Name') + '</span><b>' + nm($('aName').value.replace(/\s+/g, ' ').trim()) + '</b></div><div><span>' + t('Role') + '</span><b>' + roleName(role) + '</b></div>' +
-            (NO_TEAM[role] ? '' : '<div><span>' + t('Team') + '</span><b>' + (tm ? nm(teamLabel(tm)) : t('No team yet')) + '</b></div>');
+            mgrLine + (NO_TEAM[role] || role === 'sales_manager' ? '' : '<div><span>' + t('Team') + '</span><b>' + (tm ? nm(teamLabel(tm)) : t('No team yet')) + '</b></div>');
         } }
     ], [t('Role'), t('Name'), t('Team'), t('Account')]);
     $('aName').addEventListener('input', suggest);
     $('aEmail').addEventListener('input', function () { touched = !!$('aEmail').value; });
     $('aSave').addEventListener('click', function () {
-      var name = $('aName').value.replace(/\s+/g, ' ').trim(), email = $('aEmail').value.trim().toLowerCase(), tId = NO_TEAM[role] ? null : teamId;
+      var name = $('aName').value.replace(/\s+/g, ' ').trim(), email = $('aEmail').value.trim().toLowerCase(), tId = NO_TEAM[role] || role === 'sales_manager' ? null : teamId, mtId = role === 'sales_manager' && mgrTeam && mgrTeam !== 'new' && mgrTeam !== 'later' ? mgrTeam : null, teamNote = null;
+      if (role === 'sales_manager' && !mgrTeam) return bad(t('Which team will they lead?'));
       if (!name) return bad(t('Enter the name.'));
       if (role === 'sales' && !tId) return bad(t('Choose the team.'));
       if (!email) return bad(t('This email does not fit the role. Check the part after the @.'));
-      send($('aSave'), rpc('mm_admin_add_person', { p_email: email, p_name: name, p_title: $('aTitle').value.trim(), p_staff: $('aStaff').value.trim() || null, p_role: role, p_team: tId }), function (rows) {
+      var add = rpc('mm_admin_add_person', { p_email: email, p_name: name, p_title: $('aTitle').value.trim(), p_staff: $('aStaff').value.trim() || null, p_role: role, p_team: mtId || tId });
+      /* a manager's team and director are saved after the account, with the team he chose and nothing else */
+      if (role === 'sales_manager' && mgrTeam !== 'later') add = add.then(function (r) {
+        if (r.status >= 300 || !r.body || !r.body[0]) return r;
+        var id = r.body[0].id, tm = mtId ? team(mtId) : null,
+          second = mtId ? rpc('mm_admin_set_team', { p_team: mtId, p_manager: id, p_director: tm.director_id || dirId }) : rpc('mm_admin_add_team', { p_name: 'Team ' + name, p_manager: id, p_director: dirId });
+        return second.then(function (r2) { if (r2.status >= 300) teamNote = why(r2); return r; });
+      });
+      send($('aSave'), add, function (rows) {
         var made = rows[0];
-        again().then(function () { showPassword(t('The account is made'), { name: name, email: email }, made.password); });
+        again(teamNote ? t('The account is made, but its team was not saved: {why}', { why: teamNote }) : null).then(function () { showPassword(t('The account is made'), { name: name, email: email }, made.password); });
       });
     });
   }
