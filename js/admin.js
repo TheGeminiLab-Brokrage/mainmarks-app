@@ -937,14 +937,14 @@
     });
     if ($('aOnOff')) $('aOnOff').addEventListener('click', function () {
       /* build 209: the message follows what was asked, read before the change (the practice data changes p itself) */
-      var wasOn = !!p.active;
+      var wasOn = !!p.active, led = teams.filter(function (x) { return x.manager_id === p.id; }).map(teamLabel);
       var go = function (btn) {
         send(btn, rpc('mm_admin_set_active', { p_person: p.id, p_active: !wasOn }), function () {
-          closeSheet(); again(wasOn ? t('{name} is switched off.', { name: p.name }) : t('{name} can sign in again.', { name: p.name }));
+          closeSheet(); again(wasOn ? (led.length ? t('{name} is switched off. {team} now needs a manager.', { name: p.name, team: led.join(', ') }) : t('{name} is switched off.', { name: p.name })) : t('{name} can sign in again.', { name: p.name }));
         });
       };
       if (!wasOn) return go($('aOnOff'));
-      confirmIn(t('Switch this account off'), t('Switch off {name}? This account will not be able to sign in.', { name: nm(p.name) }), t('Switch it off'), true, go, function () { openPerson(p.id); });
+      confirmIn(t('Switch this account off'), t('Switch off {name}? This account will not be able to sign in.', { name: nm(p.name) }) + (led.length ? ' ' + t('{team} will have no manager until you choose one.', { team: led.map(nm).join(', ') }) : ''), t('Switch it off'), true, go, function () { openPerson(p.id); });
     });
   }
 
@@ -995,7 +995,10 @@
         var run = function (i) { return steps[i]().then(function (r) { return r.status >= 300 || i + 1 >= steps.length ? r : run(i + 1); }); };
         return send($('aSave'), run(0), function () { closeSheet(); again(t('Saved.')); });
       }
-      send($('aSave'), rpc('mm_admin_set_person', { p_person: p.id, p_name: name, p_title: $('aTitle').value.trim(), p_role: role, p_team: teamId }), function () { closeSheet(); again(t('Saved.')); });
+      send($('aSave'), rpc('mm_admin_set_person', { p_person: p.id, p_name: name, p_title: $('aTitle').value.trim(), p_role: role, p_team: teamId }), function () {
+        var led = p.role === 'sales_manager' ? teams.filter(function (x) { return x.manager_id === p.id; }).map(teamLabel) : [];
+        closeSheet(); again(led.length ? t('Saved. {team} now needs a manager.', { team: led.join(', ') }) : t('Saved.'));
+      });
     });
   }
 
