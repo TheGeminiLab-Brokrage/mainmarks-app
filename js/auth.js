@@ -594,6 +594,7 @@
     var s = current();
     if (!s) return false;
     if (s.role === 'sales_manager') return true;
+    if (s.role === 'director' && !real() && typeof CONFIG !== 'undefined' && CONFIG.salesStructure) return true;   /* build 238: the demo director, on the practice structure */
     return !!(real() && s.real && (s.role === 'director' || s.role === 'cco'));
   }
 

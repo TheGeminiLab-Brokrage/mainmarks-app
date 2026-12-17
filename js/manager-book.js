@@ -360,14 +360,20 @@
        one): the same sales agents, the same rows, the same rules, so her figures are the manager's own. She records
        nothing here: her corrections are js/admin-entry.js. */
     var adm = me.role === 'admin' && got.scope ? got.scope : null;
-    (got.teams || []).forEach(function (x) { if (lead && (adm ? (!adm.teams || adm.teams.indexOf(x.id) !== -1) : me.role === 'cco' || x.manager_id === me.id || x.director_id === me.id)) { led[x.id] = x; leads++; } });
-    if (adm) (function () {
+    /* BUILD 238, THE DIRECTOR'S TEAM SWITCH (Muhanad, 17 Dec 2026: "the director is a step up ... looking over the sales
+       managers as well"). His page is Team Pulse; he chooses All my teams or one of them (manager.html?team=...), and
+       the book is made again for that team the way the admin's is for hers: the same rows, the same rules. */
+    var pick = !adm && me.role === 'director' && got.scope && got.scope.teams ? got.scope.teams : null;
+    var dirTeams = me.role === 'director' ? (got.teams || []).filter(function (x) { return x.director_id === me.id; }) : null;
+    (got.teams || []).forEach(function (x) { if (lead && (adm ? (!adm.teams || adm.teams.indexOf(x.id) !== -1) : me.role === 'cco' || x.manager_id === me.id || (x.director_id === me.id && (!pick || pick.indexOf(x.id) !== -1)))) { led[x.id] = x; leads++; } });
+    var narrow = adm || (pick ? { teams: pick } : null);
+    if (narrow) (function () {
       var mgrs = {}; Object.keys(led).forEach(function (k) { if (led[k].manager_id) mgrs[led[k].manager_id] = 1; });
       /* the rows of mm_can_see, for those teams: a row follows its person; a manager's own rows are his teams' */
       var his = function (id) { var p = id && people[id]; return !!p && (!!led[p.team_id] || !!mgrs[id]); };
       var last = {}, rows = [];
       got.events.forEach(function (r) {
-        if (adm.teams && !his(r.person_id) && !his(r.person2_id)) return;
+        if (narrow.teams && !his(r.person_id) && !his(r.person2_id)) return;
         var d = fromIso(r.on_date), ago = d ? agoOf(d) : 0;
         if (ago <= SPAN) { rows.push(r); return; }
         if (r.kind === 'offer' && r.company_id && (last[r.company_id] === undefined || ago < last[r.company_id])) last[r.company_id] = ago;
@@ -376,14 +382,14 @@
     }());
     if (lead) {
       /* the people he leads: the sales agents of his teams; for a director and the CCO, their managers too */
-      var agent = function (p) { return p.id !== me.id && !!p.team_id && (p.role === 'sales' || (above && p.role === 'sales_manager')); };
+      var agent = function (p) { return p.id !== me.id && !!p.team_id && (p.role === 'sales' || (me.role === 'cco' && p.role === 'sales_manager')); };
       var gone = function (p) { var c = card(p); c.off = true; return c; };
       team = got.people.filter(function (p) { return agent(p) && p.active && led[p.team_id]; }).sort(byName).map(card);
       own = team.length;
       team.push(card(me));
       team = team.concat(got.people.filter(function (p) { return agent(p) && !p.active && led[p.team_id]; }).sort(byName).map(gone));
       /* build 220: for the admin a manager is listed after the sales agents, when a counted row carries their name */
-      if (adm) team = team.concat(got.people.filter(function (p) { return p.role === 'sales_manager' && p.active && Object.keys(led).some(function (k) { return led[k].manager_id === p.id; }); }).sort(byName).map(function (p) { var c = card(p); c.mgr = true; return c; }));
+      if (adm || me.role === 'director') team = team.concat(got.people.filter(function (p) { return p.role === 'sales_manager' && p.active && Object.keys(led).some(function (k) { return led[k].manager_id === p.id; }); }).sort(byName).map(function (p) { var c = card(p); c.mgr = true; return c; }));
       mineN = team.length;
       team = team.concat(got.people.filter(function (p) { return agent(p) && p.active && !led[p.team_id]; }).sort(byName).map(card));
     } else {
@@ -520,6 +526,9 @@
       /* build 220: for the admin: the store's own number of a company, and the last request older than the twelve weeks */
       keyOf: function (i) { return ids[i]; }, atOf: function (id) { return cAt[id]; }, personKey: function (i) { return team[i] ? team[i].id : null; },
       manyTeams: !!adm && !(adm.teams && adm.teams.length === 1),
+      /* build 238: a director's teams, for his switch and his team cards; the one he chose, when he chose one */
+      dirTeams: dirTeams ? dirTeams.map(function (x) { var m = people[x.manager_id]; return { id: x.id, name: x.name, manager: m ? m.name : null, agents: got.people.filter(function (p) { return p.team_id === x.id && p.role === 'sales' && p.active; }).length }; }) : null,
+      picked: got.scope && got.scope.one ? got.scope.one : null,
       teamOf: function (i) { var p = team[i] && people[team[i].id], k; if (!p) return null; if (p.team_id) return p.team_id; k = (got.teams || []).filter(function (x) { return x.manager_id === p.id; })[0]; return k ? k.id : null; },
       before: function (i) { var b = got.before && got.before[ids[i]]; return b === undefined ? null : b; },
       manager: manager, team: team, companies: companies, products: PRODUCTS, why: WHY,
@@ -626,7 +635,7 @@
     };
   }
 
-  function loadStore() {
+  function loadStore(one) {
     var P = moray(), s = MM.auth.current();
     if (!P || !P.inventory || !s) return Promise.reject(new Error('My activity is not set up.'));
     var from = new Date(); from.setHours(0, 0, 0, 0); from.setDate(from.getDate() - SPAN);
@@ -671,7 +680,9 @@
       soft('/rest/v1/mm_company_agents?select=company_id,person_id'),
       soft('/rest/v1/mm_company_asks?select=company_id,person_id,status')
     ]).then(function (a) {
-      var make = function () { return buildStore(a[0], { people: a[1], teams: a[2], companies: a[3], events: a[4], follow: a[5], given: a[6], agents: a[7], asks: a[8] }, s); };
+      var mineT = s.role === 'director' ? (a[2] || []).filter(function (x) { return x.director_id === s.id; }).map(function (x) { return x.id; }) : [];
+      var scope = one && mineT.indexOf(one) !== -1 ? { teams: [one], one: one } : undefined;
+      var make = function () { return buildStore(a[0], { people: a[1], teams: a[2], companies: a[3], events: a[4], follow: a[5], given: a[6], agents: a[7], asks: a[8], scope: scope }, s); };
       /* build 132: making the book out of the answers is real work, and on My activity they can arrive
          while the pulse is drawing its lines. Then it waits for the lines to rest (MM.entry.calm, js/manager.js). */
       var e = MM.entry;
@@ -682,8 +693,30 @@
 
   /* Resolves to the book; rejects when the inventory cannot be read, because a
      deal with an invented unit and price is worse than no page. */
+  /* build 238: the demo director reads the admin's practice book (js/admin-demo.js): the company's own structure, and
+     only the rows of the teams he is over, as the store's mm_can_see hands him on the real app */
+  function practiceDirector(s, one) {
+    var P = moray();
+    if (!P || !P.inventory || !MM.adminBook || !MM.adminBook.state) return Promise.reject(new Error('The manager view is not set up.'));
+    return MM.inventory.load(P.inventory).then(function (inv) {
+      var S = MM.adminBook.state(), from = new Date(); from.setHours(0, 0, 0, 0); from.setDate(from.getDate() - SPAN);
+      var since = from.getFullYear() + '-' + String(from.getMonth() + 1).padStart(2, '0') + '-' + String(from.getDate()).padStart(2, '0');
+      var dir = S.people.filter(function (p) { return p.role === 'director' && p.active && S.teams.some(function (x) { return x.director_id === p.id; }); })[0];
+      if (!dir) throw new Error('The manager view is not set up.');
+      var his = S.teams.filter(function (x) { return x.director_id === dir.id; }).map(function (x) { return x.id; });
+      var scope = one && his.indexOf(one) !== -1 ? { teams: [one], one: one } : { teams: his };
+      var got = { people: S.people, teams: S.teams, companies: S.companies, events: S.events.filter(function (r) { return r.on_date >= since; }), follow: [],
+        given: S.companies.filter(function (c) { return c.assigned; }).map(function (c) { return { id: c.id }; }), agents: S.agents || [], asks: S.asks || [], scope: scope };
+      var B = buildStore(inv, got, Object.assign({}, s, { id: dir.id, role: 'director', name: dir.name }));
+      B.demo = true; B.live = false;
+      return B;
+    });
+  }
   function load() {
-    if (MM.auth && MM.auth.real && MM.auth.real()) return loadStore();
+    var one = null; try { one = new URLSearchParams(location.search).get('team'); } catch (e) { /* an old browser: all his teams */ }
+    if (MM.auth && MM.auth.real && MM.auth.real()) return loadStore(one);
+    var ss = MM.auth && MM.auth.current && MM.auth.current();
+    if (ss && ss.role === 'director' && MM.adminBook && MM.adminBook.state) return practiceDirector(ss, one);
     var P = moray();
     if (!P || !P.inventory || !CONFIG.salesTeam) return Promise.reject(new Error('The manager view is not set up.'));
     return MM.inventory.load(P.inventory).then(build);

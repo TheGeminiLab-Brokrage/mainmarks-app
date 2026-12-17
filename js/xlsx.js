@@ -195,6 +195,8 @@
       if (!(v instanceof Date) || isNaN(v.getTime())) return cell(ref, String(v), 'text', S.label);
       return '<c r="' + ref + '" s="' + (type === 'date' ? S.date : S.datetime) + '"><v>' + serial(v) + '</v></c>';
     }
+    /* build 238: a figure per sales agent is a real number with one decimal, in Excel's own general format */
+    if (type === 'dec' && typeof v === 'number' && isFinite(v)) return '<c r="' + ref + '" s="' + S.plain + '"><v>' + Math.round(v * 10) / 10 + '</v></c>';
     if ((type === 'int' || type === 'money' || type === 'pct') && typeof v === 'number' && isFinite(v)) {
       var st = type === 'pct' ? S.pct : type === 'money' ? S.money : S.int;
       return '<c r="' + ref + '" s="' + st + '"><v>' + v + '</v></c>';

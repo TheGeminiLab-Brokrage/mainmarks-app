@@ -108,6 +108,30 @@
     'Use letters and numbers together.': 'استخدم حروفاً وأرقاماً معاً.',
     'This password is too easy to guess. Choose another.': 'كلمة المرور هذه سهلة التخمين. اختر غيرها.',
     'Do not use your name in the password.': 'لا تستخدم اسمك في كلمة المرور.',
+    /* build 238: a card for each sales agent (Team tab) */
+    /* build 238: the director's team switch and team cards */
+    'Compare teams': 'مقارنة الفرق',
+    'Compare teams or sales agents': 'مقارنة الفرق أو مندوبي المبيعات',
+    'Teams side by side': 'الفرق جنباً إلى جنب',
+    'Teams compared': 'مقارنة الفرق',
+    'All my teams together': 'كل فرقي معاً',
+    'Team total': 'إجمالي الفريق',
+    'Per sales agent, on average': 'لكل مندوب مبيعات، في المتوسط',
+    'No sales agent in this team yet.': 'لا يوجد مندوب مبيعات في هذا الفريق بعد.',
+    'Each team’s own figures in these dates. Per sales agent: the team’s figure divided by its sales agents. Active companies are as of today.': 'أرقام كل فريق في هذه التواريخ. لكل مندوب مبيعات: رقم الفريق مقسوماً على عدد مندوبيه. الشركات النشطة حتى اليوم.',
+    'All my teams': 'كل فرقي',
+    'all your teams': 'كل فرقك',
+    'Your teams': 'فرقك',
+    'tap a team': 'اضغط على فريق',
+    'Showing {dates} · {who} · demo figures': 'المعروض: {dates} · {who} · أرقام تجريبية',
+    'same': 'كما هي',
+    ', ': '، ',
+    'No offers in these dates.': 'لا عروض في هذه التواريخ.',
+    'Special requests: {x}.': 'الطلبات الخاصة: {x}.',
+    'Broadcasts and orientations under the goal.': 'الرسائل الجماعية والجلسات التعريفية أقل من المستهدف.',
+    'Broadcasts under the goal.': 'الرسائل الجماعية أقل من المستهدف.',
+    'Orientations under the goal.': 'الجلسات التعريفية أقل من المستهدف.',
+    'Broadcasts and orientations on goal.': 'الرسائل الجماعية والجلسات التعريفية عند المستهدف.',
     /* build 232: the password rule, 8 or more characters + an uppercase letter + a number (Muhanad, 17 Dec 2026) */
     'Create a password': 'إنشاء كلمة مرور',
     'Use it each time you sign in.': 'استخدمها عند كل تسجيل دخول.',
@@ -2298,6 +2322,14 @@
   MM.tx = tx;
   MM.pt = pt;
   MM.iso = iso;
+  /* build 238 (his rule of 12 Dec 2026, as in the Eliwah copy): a PDF's band and foot are ALWAYS English. tEn = the English
+     words whatever the language; enOf = the English key of a string already put into Arabic (the string itself otherwise) */
+  MM.tEn = function (key, vars) { return String(key).replace(/\{(\w+)\}/g, function (m, k) { return vars && vars[k] != null ? String(vars[k]) : m; }); };
+  var BACK = null;
+  MM.enOf = function (s) {
+    if (!BACK) { BACK = {}; Object.keys(AR).forEach(function (k) { if (!BACK[AR[k]]) BACK[AR[k]] = k; }); }
+    return Object.prototype.hasOwnProperty.call(BACK, s) ? BACK[s] : s;
+  };
   MM.setLang = setLang;
   MM.i18n = { t: t, keys: function () { return Object.keys(AR); }, missing: function () { return Object.keys(missing); } };
 

@@ -95,6 +95,9 @@
     var rep = o.report;
     var W = 595.28, H = 841.89;                  /* A4 upright, as the look he chose */
     var RTL = !!rep.rtl, L = rep.labels || {}, A = o.arabic;
+    /* build 238, his rule of 12 Dec 2026 (as in the Eliwah copy): the band at the top of every page and the foot are ALWAYS
+       English and read left to right, whatever the report's language. FRAME is on while they are drawn; rep.en has their words */
+    var FRAME = false, EN = rep.en || {};
     var CW = W - 2 * M, LW = CW - SIDE - GAP, SX = M + LW + GAP;
 
     var doc = new o.jsPDF({ unit: 'pt', format: 'a4', orientation: 'portrait', compress: true });
@@ -115,7 +118,7 @@
     function shape(s) { return isAr(s) ? A.forPdf(s) : s; }
     function setF(s, weight, size) { doc.setFont(face(s, weight), 'normal'); doc.setFontSize(size); }
     function width(s, weight, size, spacing) { s = clean(s); setF(s, weight, size); return doc.getTextWidth(shape(s)) + (spacing && !isAr(s) ? spacing * Math.max(0, s.length - 1) : 0); }
-    function mx(x, w) { return RTL ? W - x - (w || 0) : x; }
+    function mx(x, w) { return RTL && !FRAME ? W - x - (w || 0) : x; }
     /* THE text funnel. x is where the text STARTS in reading order; align
        'end' puts its END there instead. Mirrored for Arabic. */
     function put(s, x, y, weight, size, colour, align, spacing) {
@@ -123,11 +126,11 @@
       setF(str, weight, size);
       doc.setTextColor(colour || INK);
       var a = align === 'end' ? 'right' : align === 'center' ? 'center' : 'left';
-      if (RTL) { x = W - x; a = a === 'left' ? 'right' : a === 'right' ? 'left' : a; }
+      if (RTL && !FRAME) { x = W - x; a = a === 'left' ? 'right' : a === 'right' ? 'left' : a; }
       doc.text(shape(str), x, y, spacing && !isAr(str) ? { align: a, charSpace: spacing } : { align: a });
     }
     /* small capitals with air between the letters: the labels of the look. Arabic has no capitals. */
-    function caps(s) { return RTL ? clean(s) : clean(s).toUpperCase(); }
+    function caps(s) { return RTL && !FRAME ? clean(s) : clean(s).toUpperCase(); }
     function label(s, x, y, colour, size) { put(caps(s), x, y, 'semi', size || 6.9, colour || MUT, null, 1.05); }
     function fit(s, max, weight, size) {
       var str = clean(s);
@@ -179,12 +182,13 @@
       if (typeof v === 'number' && isFinite(v)) {
         if (type === 'pct') return Math.round(v * 100) + '%';
         if (type === 'money') return RTL ? num(v) + ' جنيه' : 'EGP ' + num(v);
+        if (type === 'dec') return (Math.round(v * 10) / 10).toLocaleString('en-US', { maximumFractionDigits: 1 });   /* build 238: a figure per sales agent */
         return num(v);
       }
       return String(v);
     }
     function short(v) { var m = String(Math.round(v / 1e5) / 10); return RTL ? m + ' مليون' : 'EGP ' + m + 'M'; }
-    var numeric = function (type) { return type === 'int' || type === 'money' || type === 'pct'; };
+    var numeric = function (type) { return type === 'int' || type === 'money' || type === 'pct' || type === 'dec'; };
 
     var sections = rep.sections || [];
     var y = 0, pages = 0, BOTTOM = H - FOOTH - 8, bottom = BOTTOM, at = 0;   /* `at`: the subject of this page, 0 on the cover */
@@ -192,6 +196,7 @@
 
     /* every page: the warm black, and the band */
     function paper() {
+      FRAME = true;
       box(0, 0, W, H, PAPER);
       if (o.logo) {
         var lh = 10.5, lw = lh * o.logo.w / o.logo.h;
@@ -200,14 +205,14 @@
       rule(0, BAND, W, RULE, 0.7);
       var end = W - M;
       if (rep.demo) {
-        var dl = caps(L.demoFoot || 'DEMO FIGURES'), dw = width(dl, 'semi', 6.6, 0.8) + 16;
+        var dl = caps(EN.demoFoot || 'DEMO FIGURES'), dw = width(dl, 'semi', 6.6, 0.8) + 16;
         doc.setFillColor(ACCENT);
         doc.roundedRect(mx(end - dw, dw), BAND / 2 - 6.5, dw, 13, 6.5, 6.5, 'F');
         put(dl, end - dw / 2, BAND / 2 + 2.4, 'semi', 6.6, PAPER, 'center', 0.8);
         end -= dw + 12;
       }
       /* what it is (muted) · whose (ink) · the dates (muted), as the look's band does */
-      var room = end - M - 90, kind = caps(rep.kind || ''), who = caps(rep.title || ''), when = caps(rep.range || '');
+      var room = end - M - 90, kind = caps(EN.kind || rep.kind || ''), who = caps(EN.title || rep.title || ''), when = caps(EN.range || rep.range || '');
       var sep = '  ·  ', wk = width(kind + sep, 'normal', 6.9, 0.7), ww = width(who, 'semi', 6.9, 0.7), wd = width(sep + when, 'normal', 6.9, 0.7);
       if (wk + ww + wd > room) { kind = ''; wk = 0; }
       if (ww + wd > room) who = fit(who, Math.max(40, room - wd), 'semi', 6.9);
@@ -216,6 +221,7 @@
       if (kind) put(kind + sep, x0, BAND / 2 + 2.4, 'normal', 6.9, MUT, null, 0.7);
       put(who, x0 + wk, BAND / 2 + 2.4, 'semi', 6.9, INK, null, 0.7);
       if (when) put(sep + when, x0 + wk + ww, BAND / 2 + 2.4, 'normal', 6.9, MUT, null, 0.7);
+      FRAME = false;
     }
     function page() { if (pages) doc.addPage('a4', 'portrait'); pages++; paper(); y = BAND + 13 * MM_; bottom = BOTTOM; }
     function fits(h) { return y + h <= bottom; }
@@ -604,6 +610,7 @@
     doc.setPage(1);
     toc.forEach(function (r) { put(String(pageOf[r.i] || ''), M + LW, r.y, 'normal', 9, MUT, 'end'); });
     var subjOf = function (p) { var s = 0; pageOf.forEach(function (q, k) { if (q <= p) s = k + 1; }); return s; };
+    FRAME = true;   /* the foot: English, left to right (his rule) */
     for (var p = 1; p <= total; p++) {
       doc.setPage(p);
       var fy = H - 9 * MM_, here = p === 1 ? 0 : subjOf(p), S = sections.length;
@@ -611,22 +618,23 @@
       var d = 11.5, gap = 2.6;
       while (S * (d + gap) > CW * 0.46 && d > 6) { d -= 0.5; gap = Math.max(1.2, gap - 0.1); }
       for (var k = 1; k <= S; k++) {
-        var dx = M + (k - 1) * (d + gap) + d / 2, ccx = RTL ? W - dx : dx;
+        var dx = M + (k - 1) * (d + gap) + d / 2, ccx = RTL && !FRAME ? W - dx : dx;
         if (k === here) { doc.setFillColor(INK); doc.circle(ccx, fy - 3, d / 2, 'F'); }
         else { doc.setDrawColor(k < here ? FAINT : RULE); doc.setLineWidth(0.6); doc.circle(ccx, fy - 3, d / 2 - 0.3, 'S'); }
         if (d >= 9) put(String(k), dx, fy - 0.6, 'semi', d * 0.52, k === here ? PAPER : k < here ? MUT : FAINT, 'center');
       }
       var mid = M + S * (d + gap) + 14, end = W - M;
-      var pn = (L.page || 'Page {n} of {m}').replace('{n}', p).replace('{m}', total);
+      var pn = 'Page {n} of {m}'.replace('{n}', p).replace('{m}', total);
       put(pn, end, fy, 'normal', 7.2, MUT, 'end');
       var room2 = end - width(pn, 'normal', 7.2) - 14 - mid;
       if (rep.demo) {
-        var dm = caps(L.demoFoot || 'DEMO FIGURES'), rest = clean(rep.demo), lab = clean(L.demoFoot || '');
+        var dm = caps(EN.demoFoot || 'DEMO FIGURES'), rest = clean(EN.demo || rep.demo), lab = clean(EN.demoFoot || 'DEMO FIGURES');
         if (lab && rest.toLowerCase().indexOf(lab.toLowerCase()) === 0) rest = rest.slice(lab.length).replace(/^[\s.·:،-]+/, '');
         put(dm, mid, fy, 'semi', 7.2, ACCENT, null, 0.6);
         if (rest) put(fit(' · ' + rest, room2 - width(dm, 'semi', 7.2, 0.6), 'normal', 7.2), mid + width(dm, 'semi', 7.2, 0.6), fy, 'normal', 7.2, MUT);
-      } else if (rep.by) put(fit(rep.by, room2, 'normal', 7.2), mid, fy, 'normal', 7.2, MUT);
+      } else if (EN.by || rep.by) put(fit(EN.by || rep.by, room2, 'normal', 7.2), mid, fy, 'normal', 7.2, MUT);
     }
+    FRAME = false;
     undo();
     return doc;
   }
