@@ -488,16 +488,23 @@
   function wrongNames() { var s = current(); return (s && s.real && Number(s.wrong)) || 0; }
   function mayPropose() { return wrongNames() < 3; }
 
-  /* build 146, A STRONGER PASSWORD RULE (audit of 2026-10-10, item 9): the app took 12345678, staff would choose
-     the same, and a manager's account reads the company list. Now: at least 10 characters, letters AND numbers,
-     not a run or a repeat (1234567890, aaaaaaaaaa, qwerty...), not a common word, not his own name from his
-     email. One rule, used by the form and by the save, so the two cannot disagree. Returns '' or why not. */
+  /* THE PASSWORD RULE (Muhanad, 17 Dec 2026, build 232): 8 or more characters, one uppercase letter, one number.
+     Plain and the same for everyone. One short block stays on the very worst (a run like 12345678A, a repeat,
+     "Password1", "Moray2026"): those meet the rule and are the first anyone guesses. The old 10-character rule and
+     the "not your name" rule (build 146) are gone. passwordChecks says which of the three are met, for the live
+     list on the sign-in page; passwordProblem is what the save keeps, so the page and the save cannot disagree.
+     Returns '' or why not. */
   var EASY = ['password', 'passw0rd', 'qwerty', 'asdfgh', 'zxcvbn', 'azerty', 'letmein', 'welcome', 'admin', 'mainmarks', 'moray', 'wellness', 'iloveyou', 'abc123', '123abc', 'egypt', 'cairo'];
-  function passwordProblem(pw, email) {
+  function passwordChecks(pw) {
     pw = String(pw || '');
-    var low = pw.toLowerCase(), i, step = 0, steps = true, same = true;
-    if (pw.length < 10) return 'Use at least 10 characters.';
-    if (!/[a-z؀-ۿ]/i.test(pw) || !/[0-9٠-٩]/.test(pw)) return 'Use letters and numbers together.';
+    return { len: pw.length >= 8, up: /[A-Z]/.test(pw), num: /[0-9٠-٩]/.test(pw) };
+  }
+  function passwordProblem(pw) {
+    pw = String(pw || '');
+    var c = passwordChecks(pw), low = pw.toLowerCase(), i, step = 0, steps = true, same = true;
+    if (!c.len) return 'Use 8 or more characters.';
+    if (!c.up) return 'Include an uppercase letter.';
+    if (!c.num) return 'Include a number.';
     for (i = 1; i < low.length; i++) {
       var d = low.charCodeAt(i) - low.charCodeAt(i - 1);
       if (d !== 0) same = false;
@@ -505,8 +512,6 @@
     }
     if (Math.abs(step) !== 1) steps = false;
     if (same || steps || EASY.some(function (w) { return low.indexOf(w) !== -1; }) || /(\d)\1{3}|0123|1234|2345|3456|4567|5678|6789|9876|8765|7654|6543|5432|4321/.test(low) && low.replace(/[^0-9]/g, '').length > low.length / 2) return 'This password is too easy to guess. Choose another.';
-    var parts = String(email || '').toLowerCase().split('@')[0].split(/[^a-z0-9]+/).filter(function (x) { return x.length >= 3; });
-    if (parts.some(function (x) { return low.indexOf(x) !== -1; })) return 'Do not use your name in the password.';
     return '';
   }
 
@@ -811,6 +816,7 @@
     offerNotSent: offerNotSent,
     changePassword: changePassword,
     passwordProblem: passwordProblem,
+    passwordChecks: passwordChecks,
     member: member,
     leads: leads,
     current: current,

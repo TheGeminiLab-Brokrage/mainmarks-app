@@ -127,7 +127,30 @@
     busy(false);
     pw1.focus({ preventScroll: true });
     function bad(msg) { pwWhy.textContent = msg; pwWhy.hidden = false; pwWhy.setAttribute('role', 'alert'); }
+    /* build 232: the rules tick live as the person types (MM.auth.passwordChecks, the same rule the save keeps);
+       the box's own line fills with orange; Save stays dim until all three are met and the two boxes match */
+    var lis = box.querySelectorAll('#pwrules li'), bar = document.getElementById('pwbar'), okMark = document.getElementById('pwok'),
+        eye = document.getElementById('pweye');
+    function live() {
+      var c = MM.auth.passwordChecks(pw1.value), n = 0;
+      Array.prototype.forEach.call(lis, function (li) { var ok = !!c[li.getAttribute('data-r')]; li.classList.toggle('ok', ok); if (ok) n++; });
+      bar.style.width = (n / 3 * 100) + '%';
+      var same = pw1.value !== '' && pw1.value === pw2.value;
+      okMark.classList.toggle('on', same);
+      pwGo.disabled = !(n === 3 && same);
+      pwWhy.hidden = true;
+    }
+    pw1.addEventListener('input', live); pw2.addEventListener('input', live);
+    eye.setAttribute('aria-label', t('Show password'));
+    eye.addEventListener('click', function () {
+      var show = pw1.type === 'password';
+      pw1.type = pw2.type = show ? 'text' : 'password';
+      eye.setAttribute('aria-pressed', show ? 'true' : 'false');
+      eye.setAttribute('aria-label', t(show ? 'Hide password' : 'Show password'));
+    });
+    live();
     function save() {
+      if (pwGo.disabled) return;
       pwWhy.hidden = true;
       /* build 146: the same rule the save keeps (MM.auth.passwordProblem), said before anything is sent */
       var s = MM.auth.current && MM.auth.current(), why = MM.auth.passwordProblem(pw1.value, s && s.email);

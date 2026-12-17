@@ -411,9 +411,33 @@ body.is-login { min-height: 100svh; }
 .newpw[hidden] { display: none; }
 .newpw-h { margin: 0 0 18px; color: var(--white); font: 400 17px/1.3 var(--font-corporate); }
 .newpw .field + .field { margin-top: 16px; }
-.newpw-h:has(+ .newpw-rule) { margin-bottom: 4px; }   /* build 146: the rule sits under the heading */
-.newpw-rule { margin: 0 0 18px; }
-.newpw .signin-btn { margin-top: 22px; }
+.newpw .signin-btn { margin-top: 34px; }
+.newpw .signin-btn[disabled] { opacity: .35; cursor: not-allowed; }
+/* build 232, the password rules (Apple-style): quiet lines under the box, a thin tick as each is met; the box's own
+   line fills with orange as the progress; the second box shows a tick when the two match. Main Marks tokens only. */
+.newpw-h { font-size: 22px; line-height: 1.25; margin: 0 0 6px; }
+.newpw-sub { margin: 0 0 30px; color: rgba(255, 255, 255, .55); font: 400 14px/1.45 var(--font-corporate); }
+.newpw .field { margin-bottom: 0; }
+.newpw .fx { position: relative; }
+.newpw .fx input { padding-inline-end: 48px; }
+.newpw .fx-bar { position: absolute; inset-inline: 0; bottom: 0; height: 2px; pointer-events: none; letter-spacing: 0; }
+.newpw .fx-bar i { display: block; height: 100%; width: 0; background: var(--orange); transition: width .35s cubic-bezier(.2, .7, .2, 1); }
+[dir="rtl"] .newpw .fx-bar i { margin-inline-start: auto; }
+.newpw .fx-eye, .newpw .fx-ok { position: absolute; inset-inline-end: 0; bottom: 0; width: 44px; height: 44px; display: grid; place-items: center; background: none; border: 0; padding: 0; }
+.newpw .fx-eye { color: rgba(255, 255, 255, .6); cursor: pointer; }
+.newpw .fx-eye[aria-pressed="true"] { color: var(--white); }
+.newpw .fx-eye svg, .newpw .fx-ok svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.newpw .fx-ok { color: var(--orange); pointer-events: none; opacity: 0; transition: opacity .25s; letter-spacing: 0; }
+.newpw .fx-ok.on { opacity: 1; }
+.pwrules { list-style: none; margin: 14px 0 28px; padding: 0; display: grid; gap: 8px; }
+.pwrules li { display: flex; align-items: center; gap: 10px; color: rgba(255, 255, 255, .5); font: 400 13px/1.3 var(--font-corporate); transition: color .25s; }
+.pwrules svg { flex: none; width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.pwrules .c { opacity: .55; }
+.pwrules .t { display: none; }
+.pwrules li.ok { color: var(--white); }
+.pwrules li.ok .t { display: block; stroke: var(--orange); }
+.pwrules li.ok .c { display: none; }
+@media (prefers-reduced-motion: reduce) { .newpw .fx-bar i, .pwrules li, .newpw .fx-ok { transition: none; } }
 .who-pw { display: block; text-decoration: none; margin-bottom: 10px; }
 .forgot-note {
   margin-top: 8px;

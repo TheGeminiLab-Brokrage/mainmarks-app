@@ -14,8 +14,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Gilda+Display&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/styles.css?v=236">
-<link rel="stylesheet" href="css/haze-sales.css?v=236">
+<link rel="stylesheet" href="css/styles.css?v=237">
+<link rel="stylesheet" href="css/haze-sales.css?v=237">
 </head>
 <body class="is-login">
 
@@ -75,15 +75,27 @@
 
       <!-- build 122: choosing your own password (the store only). Shown in place of the sign-in fields. -->
       <div class="newpw" id="newpw" hidden>
-        <p class="newpw-h" data-t="Choose your own password">Choose your own password</p>
-        <p class="forgot-note newpw-rule" data-t="At least 10 characters, with letters and numbers.">At least 10 characters, with letters and numbers.</p>
-        <label class="field">
+        <!-- build 232: Apple-style. The rules sit quietly under the box and tick as they are met; the box's own
+             line fills with orange as the progress; the second box shows a tick when the two match. -->
+        <p class="newpw-h" data-t="Create a password">Create a password</p>
+        <p class="newpw-sub" data-t="Use it each time you sign in.">Use it each time you sign in.</p>
+        <label class="field fx">
           <span data-t="New password">New password</span>
-          <input id="pw1" type="password" autocomplete="new-password">
+          <input id="pw1" type="password" autocomplete="new-password" aria-describedby="pwrules">
+          <button class="fx-eye" id="pweye" type="button" aria-label="Show password" aria-pressed="false">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
+          </button>
+          <span class="fx-bar" aria-hidden="true"><i id="pwbar"></i></span>
         </label>
-        <label class="field">
+        <ul class="pwrules" id="pwrules" aria-live="polite">
+          <li data-r="len"><svg class="c" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/></svg><svg class="t" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span data-t="Use 8 or more characters">Use 8 or more characters</span></li>
+          <li data-r="up"><svg class="c" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/></svg><svg class="t" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span data-t="Include an uppercase letter">Include an uppercase letter</span></li>
+          <li data-r="num"><svg class="c" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/></svg><svg class="t" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span data-t="Include a number">Include a number</span></li>
+        </ul>
+        <label class="field fx">
           <span data-t="Type it again">Type it again</span>
           <input id="pw2" type="password" autocomplete="new-password">
+          <span class="fx-ok" id="pwok" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>
         </label>
         <p class="gate-err" id="pwwhy" hidden></p>
         <button class="signin-btn" id="pwgo" type="button"><span data-t="Save password">Save password</span></button>
@@ -121,11 +133,11 @@
   </div>
 </div>
 
-<script src="js/config.js?v=236"></script>
-<script src="js/planbook.js?v=236"></script>
-<script src="js/i18n.js?v=236"></script>
-<script src="js/brand.js?v=236"></script>
-<script src="js/auth.js?v=236"></script>
-<script src="js/login.js?v=236"></script>
+<script src="js/config.js?v=237"></script>
+<script src="js/planbook.js?v=237"></script>
+<script src="js/i18n.js?v=237"></script>
+<script src="js/brand.js?v=237"></script>
+<script src="js/auth.js?v=237"></script>
+<script src="js/login.js?v=237"></script>
 </body>
 </html>
