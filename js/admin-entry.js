@@ -94,6 +94,8 @@
         H.rows = H.rows.concat(r.body); H.more = r.body.length === PAGE; H.busy = false;
       }).catch(function () { if (seq === H.seq) { H.busy = false; H.failed = true; } });
     }
+    /* build 239 (Muhanad, 29 Nov 2026, Q7): a deal a director recorded for a sales agent stands out in her history */
+    function dirPill239(e) { var p = X.person(e.created_by); return p && p.role === 'director' ? '<span class="pillg">' + t('By the director') + '</span>' : ''; }
     function corrPill(e) {
       if (!e.corrected || !e.corrected.length) return '';
       var fresh = e.corrected[0].f === 'added' && e.corrected.length === 1;
@@ -102,7 +104,7 @@
     function line(e) {
       var bits = [coName(e.company_id), pName(e.person_id) + (e.person2_id ? ' + ' + pName(e.person2_id) : '')].filter(Boolean).map(nm);
       if (e.value && (e.kind === 'contract' || e.kind === 'reservation')) bits.push(esc(egp(e.value)));
-      return '<button class="hl" type="button" data-ent="' + esc(e.id) + '"><b><span>' + KIND[kindOf(e)] + (unitsOf(e).length ? ' · ' + nm(unitsOf(e).join(', ')) : '') + corrPill(e) + '</span><bdi class="hl-t">' + hm(e.at_min || 0) + '</bdi></b><small>' + bits.join(' · ') + '</small></button>';
+      return '<button class="hl" type="button" data-ent="' + esc(e.id) + '"><b><span>' + KIND[kindOf(e)] + (unitsOf(e).length ? ' · ' + nm(unitsOf(e).join(', ')) : '') + corrPill(e) + dirPill239(e) + '</span><bdi class="hl-t">' + hm(e.at_min || 0) + '</bdi></b><small>' + bits.join(' · ') + '</small></button>';
     }
     function audLine(h) {
       var d = h.detail || {}, by = X.person(h.by_id), word = h.action === 'remove' ? t('Removed') : h.action === 'take_back' ? t('Taken back the same day') : t('Handed over');

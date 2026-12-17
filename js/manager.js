@@ -799,7 +799,7 @@
       for (d = from; d >= to; d--) {
         if (!by[d]) continue;
         out += '<div class="gl-day"><p><span>' + DAY[B.dateOf(d).getDay()] + ' · ' + fmt(d) + '</span><b>' + by[d].length + '</b></p><div class="feed">' + by[d].slice().sort(function (a, b) { return a.t - b.t; }).map(function (e) {
-          var how = sentHow(e), tap = !MY && (ADM || e.k !== 'offer');
+          var how = sentHow(e), tap = (!MY || !!B.removeWhy) && (ADM || e.k !== 'offer' || !!B.removeWhy);   /* build 239: an offer may be undone */
           return '<div' + (tap ? ' class="tap" role="button" tabindex="0" data-e="' + esc(e.id) + '"' : '') + '><time>' + hhmm(e.t) + '</time><span>' + (kinds ? KIND[kindOf(e)] + sentTimes(e) + corrPill(e, !tap) + '<small>' + (MY ? '' : people(e) + ' · ') + detail(e) + '</small>'
             : e.c !== null ? nm(book[e.c].name) + sentTimes(e) + corrPill(e, !tap) + '<small>' + detail(e) + '</small>' : detail(e) + sentTimes(e) + corrPill(e, !tap)) +
             (how ? '<small class="how">' + how + '</small>' : '') + '</span></div>';
@@ -880,7 +880,7 @@
     /* build 136: on the manager's page an ENTRY in a feed opens to its own sheet (who entered it, and the
        way to remove it with a reason). An offer is not an entry: it was sent, and it stays as it is. */
     function feed(list, withName) {
-      return '<div class="feed">' + list.map(function (e) { var how = sentHow(e), tap = !MY && (ADM || e.k !== 'offer'); return '<div' + (tap ? ' class="tap" role="button" tabindex="0" data-e="' + esc(e.id) + '"' : '') + '><time>' + when(e) + '</time><span>' + what(e) + sentTimes(e) + corrPill(e, !tap) + '<small>' + [withName ? people(e) : '', detail(e)].filter(Boolean).join(' · ') + (e.k === 'cancel' ? ' · ' + WHYL[e.why] : '') + '</small>' + (how ? '<small class="how">' + how + '</small>' : '') + '</span></div>'; }).join('') + '</div>';
+      return '<div class="feed">' + list.map(function (e) { var how = sentHow(e), tap = (!MY || !!B.removeWhy) && (ADM || e.k !== 'offer' || !!B.removeWhy); return '<div' + (tap ? ' class="tap" role="button" tabindex="0" data-e="' + esc(e.id) + '"' : '') + '><time>' + when(e) + '</time><span>' + what(e) + sentTimes(e) + corrPill(e, !tap) + '<small>' + [withName ? people(e) : '', detail(e)].filter(Boolean).join(' · ') + (e.k === 'cancel' ? ' · ' + WHYL[e.why] : '') + '</small>' + (how ? '<small class="how">' + how + '</small>' : '') + '</span></div>'; }).join('') + '</div>';
     }
     function kv(list) { return '<div class="kv' + (list.length === 4 ? ' k4' : '') + '">' + list.map(function (x) { return '<div><b>' + x[0] + '</b><span>' + x[1] + '</span></div>'; }).join('') + '</div>'; }
 
@@ -1314,6 +1314,7 @@
       showSheet('<div><h3>' + t('Whose activity?') + '</h3><p class="role">' + t('What is chosen here is what every figure, list and file shows.') + '</p></div><div class="rows">' +
         row('all', t('All my teams'), t('{n} teams', { n: B.dirTeams.length }), ALLT) + B.dirTeams.map(function (x) { return row(x.id, teamName238(x), count(x.agents, 'salesperson'), !ALLT && !!PICKED && PICKED.id === x.id); }).join('') + '</div>');
     }
+    function toastDeals239(k) { if (k === 'orientation' || k === 'workshop') toast(t('A director records deals only: a meeting, a reservation, a contract or a cancellation.')); }
     function goTeam238(k) { location.href = 'manager.html' + (k === 'all' ? '' : '?team=' + encodeURIComponent(k)) + '#' + (look.tab === 'profile' ? 'home' : look.tab); }
     function cardTeam() {
       /* build 238: on the director's all-teams page the sales agents are filtered by team, and each card names its team */
@@ -1684,8 +1685,10 @@
       var e = events.filter(function (x) { return x.id === id; })[0]; if (!e) return;
       showSheet('<div><h3>' + KIND[kindOf(e)] + (e.u ? ' · ' + nm(e.u) : '') + '</h3><p class="role">' + (book[e.c] ? nm(book[e.c].name) + ' · ' : '') + fmt(e.d) + '</p></div>' + corrBox(e));
     }
+    /* build 239: an offer can be opened now (to undo it); a general broadcast has no company */
+    function cname239(e) { return e.c === null || e.c === undefined || !book[e.c] ? t('General broadcast') : book[e.c].name; }
     function openTeamEntry(e) {
-      var rows = [[t('Brokerage company'), nm(book[e.c].name)], [t('Date'), fmt(e.d) + ' ' + B.dateOf(e.d).getFullYear()]], at, act;
+      var rows = [[t('Brokerage company'), nm(cname239(e))], [t('Date'), fmt(e.d) + ' ' + B.dateOf(e.d).getFullYear()]], at, act;
       if (e.u) rows.push([t('Unit'), nm(prod(e.p) + ' ' + e.u) + (e.area ? ' · ' + t('{n} m²', { n: e.area }) : '')]); else if (e.p) rows.push([t('Unit type'), prod(e.p)]);
       if (e.v) rows.push([e.k === 'contract' ? t('Contract price') : t('Reservation price'), t('EGP {n}', { n: Math.round(e.v).toLocaleString('en-US') })]);
       if (e.k === 'contract') rows.push(planRow(e));                     /* build 141: the plan it was signed on */
@@ -1702,23 +1705,34 @@
       if (!B.removeWhy) act = '';
       else if (e.k === 'contract') act = '<p class="note">' + t('Only the admin can remove a contract. If this one is wrong, tell the admin what to change.') + '</p>';
       else if (e.k === 'reservation' && e.end) act = '<p class="note">' + (e.end === 'contract' ? t('This reservation was signed. Its contract is removed first, and only the admin can do that.') : t('This reservation was cancelled. Remove the cancellation first.')) + '</p>';
-      else act = '<label class="fld">' + t('Why is it being removed') + '<input id="rmWhy" type="text" maxlength="200" autocomplete="off"></label><p class="note bad" id="rErr" hidden></p>' +
-        '<button class="btn" type="button" id="rmGo" data-id="' + esc(e.id) + '">' + t('Remove this entry') + '</button>' +
-        '<p class="note">' + t('A reason is required. To correct an entry, remove it, then record it again with the plus. The removal and its reason are kept on record.') + '</p>';
-      showSheet('<div><h3>' + KIND[kindOf(e)] + '</h3><p class="role">' + nm(book[e.c].name) + ' · ' + fmt(e.d) + '</p></div><div class="facts">' + rows.map(function (r) { return '<div><span>' + r[0] + '</span><b>' + r[1] + '</b></div>'; }).join('') + '</div>' + corrBox(e) +
-        '<div class="form">' + act + '<button class="btn ghost" type="button" data-c="' + e.c + '">' + t('Open the company’s page') + '</button></div>');
+      else act = undoForm239(e, t('A reason is required. To correct an entry, undo it, then record it again with the plus. The admin is told, and can bring it back.'));
+      showSheet('<div><h3>' + KIND[kindOf(e)] + '</h3><p class="role">' + nm(cname239(e)) + ' · ' + fmt(e.d) + '</p></div><div class="facts">' + rows.map(function (r) { return '<div><span>' + r[0] + '</span><b>' + r[1] + '</b></div>'; }).join('') + '</div>' + corrBox(e) +
+        '<div class="form">' + act + (e.c === null || e.c === undefined ? '' : '<button class="btn ghost" type="button" data-c="' + e.c + '">' + t('Open the company’s page') + '</button>') + '</div>');
+    }
+    /* BUILD 239 (Muhanad, 17 Dec 2026: "allow the agent any user undo an entry but with a reason and the admin account should
+       be notified"): one form for everyone who may undo it. The store writes the entry and the reason into the history, and
+       the admin finds it waiting on her Home (mm_admin_undos). A contract stays the admin's (his word again the same day). */
+    function undoForm239(e, note) {
+      return '<label class="fld">' + t('Why are you undoing it') + '<input id="rmWhy" type="text" maxlength="200" autocomplete="off"></label><p class="note bad" id="rErr" hidden></p>' +
+        '<button class="btn" type="button" id="rmGo" data-id="' + esc(e.id) + '">' + t('Undo this entry') + '</button><p class="note">' + note + '</p>';
+    }
+    function myUndo239(e) {
+      if (!B.removeWhy) return (B.removable(e) ? '<button class="btn ghost" type="button" data-rm="' + esc(e.id) + '">' + t('Remove this entry') + '</button>' : '') + '<p class="note">' + t('You can correct an entry on the day you made it. After that, your manager corrects it.') + '</p>';
+      if (e.k === 'contract') return (B.removable(e) ? '<button class="btn ghost" type="button" data-rm="' + esc(e.id) + '">' + t('Remove this entry') + '</button>' : '') + '<p class="note">' + t('Only the admin can undo a contract. If this one is wrong, tell the admin what to change.') + '</p>';
+      if (e.k === 'reservation' && e.end) return '<p class="note">' + (e.end === 'contract' ? t('This reservation was signed. Its contract is removed first, and only the admin can do that.') : t('This reservation was cancelled. Remove the cancellation first.')) + '</p>';
+      return '<div class="form">' + undoForm239(e, t('A reason is required. The admin is told, and can bring it back.')) + '</div>';
     }
     function removeTeamEntry(id) {
       var e = events.filter(function (x) { return x.id === id; })[0], field = $('rmWhy'), btn = $('rmGo');
       var why = field ? field.value.replace(/\s+/g, ' ').trim() : '';
       var bad = function (msg) { var n = $('rErr'); if (n) { n.textContent = msg; n.hidden = false; } };
       if (!e || !btn || btn.disabled) return;
-      if (why.length < 3) return bad(t('Write why it is being removed.'));
-      var what = KIND[kindOf(e)] + ' · ' + book[e.c].name;
+      if (why.length < 3) return bad(t('Write why you are undoing it.'));
+      var what = KIND[kindOf(e)] + ' · ' + cname239(e);
       btn.disabled = true; btn.classList.add('busy');
       B.removeWhy(id, why).then(function () {
         load(); refresh(); compute(); closeSheet(); draw(true);
-        toast(t('Removed: {what}', { what: what }));
+        toast(t('Undone: {what}. The admin is told.', { what: what }));
       }, function (x) { if ($('rmGo')) { $('rmGo').disabled = false; $('rmGo').classList.remove('busy'); bad(notRemoved(x)); } });
     }
     /* the store's refusal of a removal, in words */
@@ -1813,7 +1827,7 @@
     function openEntry(id) {
       var e = events.filter(function (x) { return x.id === id; })[0]; if (!e) return;
       if (!MY) return openTeamEntry(e);
-      var rows = [[t('Brokerage company'), nm(book[e.c].name)], [t('Date'), fmt(e.d) + ' ' + B.dateOf(e.d).getFullYear()]];
+      var rows = [[t('Brokerage company'), nm(cname239(e))], [t('Date'), fmt(e.d) + ' ' + B.dateOf(e.d).getFullYear()]];
       if (e.u) rows.push([t('Unit'), nm(prod(e.p) + ' ' + e.u) + (e.area ? ' · ' + t('{n} m²', { n: e.area }) : '')]); else if (e.p) rows.push([t('Unit type'), prod(e.p)]);
       if (e.v) rows.push([e.k === 'contract' ? t('Contract price') : t('Reservation price'), t('EGP {n}', { n: Math.round(e.v).toLocaleString('en-US') })]);
       if (e.k === 'contract') rows.push(planRow(e));                     /* build 141: the plan it was signed on */
@@ -1821,13 +1835,11 @@
       if (isVisit(e)) rows.push([t('What followed'), followed(e).text]);
       if (e.k === 'reservation') rows.push([t('Today'), fateOf(e)]);
       rows = rows.concat(meetFacts(e));                                   /* build 145 */
-      showSheet('<div><h3>' + KIND[e.k] + '</h3><p class="role">' + nm(book[e.c].name) + ' · ' + fmt(e.d) + '</p></div><div class="facts">' + rows.map(function (r) { return '<div><span>' + r[0] + '</span><b>' + r[1] + '</b></div>'; }).join('') + '</div>' + corrBox(e) +
-        (B.removable(e) ? '<button class="btn ghost" type="button" data-rm="' + esc(e.id) + '">' + t('Remove this entry') + '</button>' : '') +
-        '<p class="note">' + t('You can correct an entry on the day you made it. After that, your manager corrects it.') + '</p>');
+      showSheet('<div><h3>' + KIND[kindOf(e)] + '</h3><p class="role">' + nm(cname239(e)) + ' · ' + fmt(e.d) + '</p></div><div class="facts">' + rows.map(function (r) { return '<div><span>' + r[0] + '</span><b>' + r[1] + '</b></div>'; }).join('') + '</div>' + corrBox(e) + myUndo239(e));
     }
     function removeEntry(id) {
       var e = events.filter(function (x) { return x.id === id; })[0]; if (!e) return;
-      var what = KIND[e.k] + ' · ' + book[e.c].name;
+      var what = KIND[kindOf(e)] + ' · ' + cname239(e);
       var gone = function (ok) {
         if (!ok) return;
         load(); refresh(); compute(); closeSheet(); draw(true);
@@ -2683,6 +2695,7 @@
       return k === 'workshop' ? t('A workshop is already recorded for {name} at {company} on {date}.', o) : t('An orientation is already recorded for {name} at {company} on {date}.', o);
     }
     function openRecord() {
+      if (DIR && (recKind === 'orientation' || recKind === 'workshop')) recKind = 'meeting';   /* build 239: a director records deals only */
       var k = recKind, went = k === 'orientation' || k === 'workshop', who = recWho(), i;
       var o = function (v, label) { return '<option value="' + esc(v) + '">' + esc(label) + '</option>'; };
       var date = '<label class="fld">' + (k === 'cancel' ? t('Cancelled on') : t('Date')) + '<input type="date" id="rD" min="' + iso(SPAN) + '" max="' + iso(0) + '" value="' + iso(0) + '"></label>';
@@ -2713,7 +2726,7 @@
         body += err + '<button class="btn" type="button" id="rSave">' + SAVE[k] + '</button>';
       }
       showSheet('<div><h3>' + t('Record for your team') + '</h3><p class="role">' + t('For any sales agent under you') + '</p></div><div class="form">' +
-        '<div class="chips">' + [['orientation', t('Orientation')], ['workshop', t('Workshop')], ['meeting', t('Meeting')], ['reservation', t('Reservation')], ['contract', t('Contract')], ['cancel', t('Cancellation')]].map(function (x) { return '<button class="chip" type="button" data-k="' + x[0] + '" aria-pressed="' + (k === x[0]) + '">' + x[1] + '</button>'; }).join('') + '</div>' + body + '</div>');
+        '<div class="chips">' + (DIR ? [['meeting', t('Meeting')], ['reservation', t('Reservation')], ['contract', t('Contract')], ['cancel', t('Cancellation')]] : [['orientation', t('Orientation')], ['workshop', t('Workshop')], ['meeting', t('Meeting')], ['reservation', t('Reservation')], ['contract', t('Contract')], ['cancel', t('Cancellation')]]).map(function (x) { return '<button class="chip" type="button" data-k="' + x[0] + '" aria-pressed="' + (k === x[0]) + '">' + x[1] + '</button>'; }).join('') + '</div>' + body + '</div>');
       if (k === 'contract') fromReservation(); else meetAsk();
     }
     function saveRecord() {
@@ -3579,7 +3592,7 @@
       else if (hit('data-pd')) pdTo(+hit('data-pd').dataset.pd);
       else if (hit('data-w')) { barPick(hit('data-w')); openGlass(hit('data-w')); }
       else if (k && MY) { if ($('rC') && $('rC').value !== '') myRec.company = +$('rC').value; myRec.kind = k.dataset.k; openMyRecord(); }
-      else if (k && B.add) { recKind = k.dataset.k; openRecord(); }
+      else if (k && B.add) { recKind = k.dataset.k; openRecord(); if (DIR) toastDeals239(k.dataset.k); }
       else if (hit('data-scope238')) openScope238();
       else if (hit('data-team238')) goTeam238(hit('data-team238').dataset.team238);
       else if (hit('data-tf')) tf238(hit('data-tf'));

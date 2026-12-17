@@ -262,8 +262,7 @@
       var e = events.filter(function (x) { return x.id === id; })[0];
       if (!e) return Promise.reject(new Error('MM_NO_SUCH_ENTRY'));
       if (String(reason || '').replace(/\s+/g, ' ').trim().length < 3) return Promise.reject(new Error('MM_NO_REASON'));
-      if (e.k === 'offer') return Promise.reject(new Error('MM_NOT_ALLOWED'));
-      if (e.k === 'contract') return Promise.reject(new Error('MM_ADMIN_ONLY'));
+      if (e.k === 'contract') return Promise.reject(new Error('MM_ADMIN_ONLY'));   /* build 239: an offer is undone like any entry */
       if (e.k === 'reservation' && e.end) return Promise.reject(new Error('MM_RESERVATION_NOT_OPEN'));
       events.splice(events.indexOf(e), 1);
       reopen();
@@ -546,7 +545,7 @@
       recorded: function () { return 0; },
       /* build 198: a director and the CCO record nothing and cancel nothing (the store refuses them:
          mm_record, mm_cancel); the page offers no plus where `add` is missing */
-      add: above || adm ? undefined : function (r) {
+      add: me.role === 'cco' || adm ? undefined : function (r) {   /* build 239: a director records deals for his sales agents (the store: mm_record) */
         var u = r.u ? byCode[String(r.u).toUpperCase()] : null;
         var body = {
           p_kind: r.k, p_company: ids[r.c] || null, p_date: iso(r.date),
@@ -596,7 +595,7 @@
       /* a reservation is cancelled by the manager of the team, never by a sales agent. It is kept and
          marked; the cancellation is its own row, with its own date and reason. */
       cancel: function (id, date, why) {
-        if (!lead || above || adm) return Promise.reject(new Error('MM_NOT_ALLOWED'));
+        if (!lead || me.role === 'cco' || adm) return Promise.reject(new Error('MM_NOT_ALLOWED'));   /* build 239: a director cancels for his teams */
         return rpc('mm_cancel', { p_reservation: id, p_date: iso(date), p_why: why }).then(function (saved) {
           var e = row(saved);
           if (!e) throw new Error('MM_FAILED');
@@ -609,7 +608,7 @@
          team, never a contract; the store decides, keeps the whole entry with the reason in the history,
          and refuses with a code the page has the words for. Only where someone leads. */
       /* a director corrects for his teams (his word, 2026-10-10); the CCO reads only (the store: mm_remove) */
-      removeWhy: !lead || adm || me.role === 'cco' ? undefined : function (id, reason) {
+      removeWhy: adm || me.role === 'cco' ? undefined : function (id, reason) {   /* build 239: a sales agent too, his own */
         var e = events.filter(function (x) { return x.id === id; })[0];
         if (!e) return Promise.reject(new Error('MM_NO_SUCH_ENTRY'));
         return rpc('mm_remove', { p_id: id, p_reason: reason }).then(function () {
