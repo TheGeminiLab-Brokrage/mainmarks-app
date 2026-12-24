@@ -14,7 +14,7 @@ const CONFIG = {
   /* Bumped on every deploy, and matched by the ?v= on every script tag in
      the HTML. That pair is what stops a returning phone running yesterday's
      JavaScript. See README, "Deploying". */
-  build: 240,
+  build: 241,
 
   /* BUILD 171 (Muhanad, 17 Nov 2026: "finalize the sales view, remove anything that says this is a
      demo, for example the build number"). false = no demo marks on the screens a SALES AGENT sees:
@@ -39,6 +39,10 @@ const CONFIG = {
      the week's broadcasts are salesDay.broadcasts times six. Remove the number and the card and its
      line on Home go. */
   salesWeek: { orientations: 10 },
+
+  /* THE FIRST MONTH (Muhanad, 24 Dec 2026): a team's Home for its first `days` days, counted from its first offer and never from before
+     `live`, the day the page went live, so a team already working gets the whole month. Remove the line and the usual Home is back. */
+  firstMonth: { live: '2026-12-25', days: 30 },
 
   /* STORE:START */
   /* THE REAL STORE (build 122). The database where people sign in as themselves.
