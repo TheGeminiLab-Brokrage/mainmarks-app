@@ -224,7 +224,7 @@
           var l = lineOf(x.line), c = x.criteria || {}, fl = l && l.filters || {}, o = [l ? t(l.name) : x.line];
           (c.sizes || []).forEach(function (s) { var z = (fl.sizes || []).filter(function (y) { return y.id === s; })[0]; o.push(z ? t(z.label) : /^a\d/.test(s) ? t('{n} m²', { n: s.slice(1) }) : s); });
           (c.floors || []).forEach(function (f) { o.push(MM.tx.floorShort(f, f.charAt(0).toUpperCase() + f.slice(1))); });
-          if (c.max) o.push(t('up to {v}', { v: egp(c.max) })); else if (c.min) o.push(t('over {v}', { v: egp(c.min) }));
+          if (c.max && c.min) o.push(t('from {a} to {b}', { a: egp(c.min), b: egp(c.max) })); else if (c.max) o.push(t('up to {v}', { v: egp(c.max) })); else if (c.min) o.push(t('over {v}', { v: egp(c.min) }));
           if (c.cash != null) o.push(t('{v} down', { v: egp(c.cash) })); if (c.quarter != null) o.push(t('{v} a quarter', { v: egp(c.quarter) }));
           keys(c.facets || {}).forEach(function (f) { var F = (fl.facets || []).filter(function (y) { return y.id === f; })[0]; c.facets[f].forEach(function (v) { var op = F && F.options.filter(function (y) { return y.id === v; })[0]; o.push(op ? t(op.label) : v); }); });
           return (AR ? String.fromCharCode(8207) : '') + o.join(' · ');

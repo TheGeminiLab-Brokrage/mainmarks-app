@@ -45,7 +45,10 @@
   'use strict';
 
   var MM = root.MM || (root.MM = {});
-  var SPAN = 83;                                   /* the book goes back 12 weeks */
+  var SPAN = 83;                                   /* the page opens on 12 weeks of entries. ROUND 1 (24 Dec 2026): what is older is
+                                                      no longer forgotten. The store sums it up (mm_older: who asked, when, how far
+                                                      it got), and the entries themselves are read when older dates are chosen
+                                                      (B.older). Until then a company silent for 12 weeks read "Never asked". */
   var KEY = 'mm.manager.records.v1';               /* what was recorded on this phone */
   var GONE = 'mm.manager.removed.v1';              /* demo book only: what the manager removed on this phone (build 136) */
   var WHY = ['Client withdrew', 'Payment not made', 'Moved to another unit', 'Other'];
@@ -365,30 +368,25 @@
     var pick = !adm && me.role === 'director' && got.scope && got.scope.teams ? got.scope.teams : null;
     var dirTeams = me.role === 'director' ? (got.teams || []).filter(function (x) { return x.director_id === me.id; }) : null;
     (got.teams || []).forEach(function (x) { if (lead && (adm ? (!adm.teams || adm.teams.indexOf(x.id) !== -1) : me.role === 'cco' || x.manager_id === me.id || (x.director_id === me.id && (!pick || pick.indexOf(x.id) !== -1)))) { led[x.id] = x; leads++; } });
-    var narrow = adm || (pick ? { teams: pick } : null);
+    var narrow = adm || (pick ? { teams: pick } : null), ofThem = function () { return true; };   /* whose entries these are, when teams were chosen */
     if (narrow) (function () {
       var mgrs = {}; Object.keys(led).forEach(function (k) { if (led[k].manager_id) mgrs[led[k].manager_id] = 1; });
       /* the rows of mm_can_see, for those teams: a row follows its person; a manager's own rows are his teams' */
       var his = function (id) { var p = id && people[id]; return !!p && (!!led[p.team_id] || !!mgrs[id]); };
-      var last = {}, rows = [];
-      got.events.forEach(function (r) {
-        if (narrow.teams && !his(r.person_id) && !his(r.person2_id)) return;
-        var d = fromIso(r.on_date), ago = d ? agoOf(d) : 0;
-        if (ago <= SPAN) { rows.push(r); return; }
-        if (r.kind === 'offer' && r.company_id && (last[r.company_id] === undefined || ago < last[r.company_id])) last[r.company_id] = ago;
-      });
-      got = Object.assign({}, got, { events: rows, before: last });
+      ofThem = function (a, b) { return !narrow.teams || his(a) || his(b); };
+      got = Object.assign({}, got, { events: got.events.filter(function (r) { return ofThem(r.person_id, r.person2_id); }), past: (got.past || []).filter(function (g) { return ofThem(g.p, g.p2); }) });
     }());
     if (lead) {
-      /* the people he leads: the sales agents of his teams; for a director and the CCO, their managers too */
-      var agent = function (p) { return p.id !== me.id && !!p.team_id && (p.role === 'sales' || (me.role === 'cco' && p.role === 'sales_manager')); };
+      /* the people he leads: the sales agents of his teams. ROUND 1 (24 Dec 2026): never a manager, for the CCO either. They were
+         listed as agents, so his week asked each manager for broadcasts a manager may not send. They come after, by name. */
+      var agent = function (p) { return p.id !== me.id && !!p.team_id && p.role === 'sales'; };
       var gone = function (p) { var c = card(p); c.off = true; return c; };
       team = got.people.filter(function (p) { return agent(p) && p.active && led[p.team_id]; }).sort(byName).map(card);
       own = team.length;
       team.push(card(me));
       team = team.concat(got.people.filter(function (p) { return agent(p) && !p.active && led[p.team_id]; }).sort(byName).map(gone));
       /* build 220: for the admin a manager is listed after the sales agents, when a counted row carries their name */
-      if (adm || me.role === 'director') team = team.concat(got.people.filter(function (p) { return p.role === 'sales_manager' && p.active && Object.keys(led).some(function (k) { return led[k].manager_id === p.id; }); }).sort(byName).map(function (p) { var c = card(p); c.mgr = true; return c; }));
+      if (adm || above) team = team.concat(got.people.filter(function (p) { return p.role === 'sales_manager' && p.active && Object.keys(led).some(function (k) { return led[k].manager_id === p.id; }); }).sort(byName).map(function (p) { var c = card(p); c.mgr = true; return c; }));
       mineN = team.length;
       team = team.concat(got.people.filter(function (p) { return agent(p) && p.active && !led[p.team_id]; }).sort(byName).map(card));
     } else {
@@ -425,6 +423,7 @@
        switched-off name too, in "of N" and under "Never asked" (877 on a day 858 were on). */
     var companies = [], ids = [], open = [], waits = [], cAt = {}, used = {};
     got.events.forEach(function (r) { if (r.company_id) used[r.company_id] = 1; });
+    (got.past || []).forEach(function (g) { if (g.c) used[g.c] = 1; });
     got.companies.filter(function (c) { return !c.merged_into && (c.active || used[c.id]); }).forEach(function (c, i) { companies.push(c.name); ids.push(c.id); open.push(!!c.active); waits.push(!!c.pending); cAt[c.id] = i; });
     /* WHO SERVES A COMPANY (build 149). A company the admin gave to some sales agents takes entries for
        them only (the store refuses anyone else: MM_NOT_THEIR_COMPANY). A sales agent's form offers it
@@ -459,7 +458,7 @@
     function row(r) {
       var d = fromIso(r.on_date), e;
       if (!d || (r.company_id && cAt[r.company_id] === undefined)) return null;
-      e = { id: r.id, k: r.kind, c: r.company_id ? cAt[r.company_id] : null, m: place(r.person_id), d: Math.max(0, Math.min(SPAN, agoOf(d))), t: r.at_min || 0, p: r.product || null };
+      e = { id: r.id, k: r.kind, c: r.company_id ? cAt[r.company_id] : null, m: place(r.person_id), d: Math.max(0, agoOf(d)), t: r.at_min || 0, p: r.product || null };
       if (r.person2_id) e.m2 = place(r.person2_id);
       if (r.channel) e.ch = r.channel;
       /* build 129: a general broadcast is ONE row however many times it was sent; `n` is how many.
@@ -496,13 +495,31 @@
          it to the sales agent it was for; from then the row carries that agent's name and still says who
          sent it (`ho`: sent by someone else, on his behalf). A sales agent only ever sees the second. */
       if (r.kind === 'offer' && r.created_by && r.created_by !== r.person_id) e.ho = true;
-      if (lead && r.kind === 'offer' && (adm ? (people[r.person_id] || {}).role === 'sales_manager' : r.person_id === me.id)) e.wait = true;
+      if (lead && r.kind === 'offer' && ownToHand(r.person_id)) e.wait = true;
       /* build 136: who entered it and when, for the sheet an entry opens to. Only where someone leads:
          a sales agent's own page does not name who entered a row, and his list of names stays as it was. */
       if (lead) { e.by = place(r.created_by); var made = r.created_at ? cairo(r.created_at) : null; if (made) e.at = made; }
       return e;
     }
+    /* an offer that stands in a leader's own name waits for its sales agent: his own, and on a page above him theirs too */
+    function ownToHand(id) { return id === me.id || ((adm || above) && /^(sales_manager|director|cco)$/.test((people[id] || {}).role)); }
     var events = got.events.map(row).filter(Boolean);
+    /* WHAT IS OLDER THAN THESE ENTRIES, company by company (the store's mm_older: c company, p and p2 the people, f first day,
+       n requests, q and l the first and the last of them, s the furthest step, v the last visit) */
+    var past = {}, firstAgo = 0, here = {};
+    got.events.forEach(function (r) { here[r.id] = 1; });
+    function newOnes(rows) { return rows.filter(function (r) { if (here[r.id] || !ofThem(r.person_id, r.person2_id)) return false; here[r.id] = 1; return true; }).map(row).filter(Boolean); }
+    var agoIso = function (s) { var d = s ? fromIso(s) : null; return d ? Math.max(0, agoOf(d)) : null; };
+    (got.past || []).forEach(function (g) {
+      firstAgo = Math.max(firstAgo, agoIso(g.f) || 0);
+      var i = g.c ? cAt[g.c] : undefined, b, m; if (i === undefined) return;
+      b = past[i] || (past[i] = { n: 0, last: null, first: null, step: 0, visit: null, who: {} });
+      b.step = Math.max(b.step, g.s || 0);
+      if (g.v && (b.visit === null || agoIso(g.v) < b.visit)) b.visit = agoIso(g.v);
+      if (!g.n) return;
+      b.n += g.n; b.last = b.last === null ? agoIso(g.l) : Math.min(b.last, agoIso(g.l)); b.first = Math.max(b.first === null ? 0 : b.first, agoIso(g.q));
+      if (!(lead && ownToHand(g.p))) { m = place(g.p); b.who[m] = (b.who[m] || 0) + g.n; }
+    });
     var follow = (got.follow || []).map(function (f, i) {
       var d = fromIso(f.on_date);
       return d && cAt[f.company_id] !== undefined ? { id: 'f' + i, k: f.kind, c: cAt[f.company_id], m: -1, d: Math.max(0, agoOf(d)), t: 0 } : null;
@@ -518,18 +535,38 @@
     function removable(e) { return !!(e && e.mine && e.k !== 'offer' && e.made === iso(today) && !(e.k === 'reservation' && e.end)); }
 
     return {
-      demo: false, live: true, span: SPAN, today: today, now: now,
+      demo: false, live: true, today: today, now: now,
+      /* span: how far back the entries on this page go. first: the first entry there is. past: what a company did before them. */
+      span: (got.past || []).length ? SPAN : events.concat(follow).reduce(function (m, e) { return Math.max(m, e.d); }, SPAN), first: firstAgo,
+      past: function (i) { return past[i] || null; },
+      /* reads the entries before them, once; from then on every figure is made of all of them */
+      older: !(got.past || []).length || !got.more ? undefined : function () {
+        var self = this;
+        return got.more().then(function (rows) {
+          var add = newOnes(rows);
+          events = add.concat(events);
+          past = {}; self.older = self.olderOf = undefined; self.span = Math.max(SPAN, firstAgo);
+        });
+      },
+      /* the same for one company, when its page or its file is opened */
+      olderOf: !(got.past || []).length || !got.more ? undefined : function (i) {
+        var self = this;
+        return got.more(ids[i]).then(function (rows) {
+          var add = newOnes(rows);
+          events = add.concat(events);
+          delete past[i];
+        });
+      },
       me: at[me.id], mates: mates, own: own, mine: mineN, leads: lead ? leads : undefined,
       /* build 198: the CCO is handed every team; his page says so instead of "your team only" */
       everyTeam: me.role === 'cco',
-      /* build 220: for the admin: the store's own number of a company, and the last request older than the twelve weeks */
+      /* build 220: for the admin: the store's own number of a company */
       keyOf: function (i) { return ids[i]; }, atOf: function (id) { return cAt[id]; }, personKey: function (i) { return team[i] ? team[i].id : null; },
       manyTeams: !!adm && !(adm.teams && adm.teams.length === 1),
       /* build 238: a director's teams, for his switch and his team cards; the one he chose, when he chose one */
       dirTeams: dirTeams ? dirTeams.map(function (x) { var m = people[x.manager_id]; return { id: x.id, name: x.name, manager: m ? m.name : null, agents: got.people.filter(function (p) { return p.team_id === x.id && p.role === 'sales' && p.active; }).length }; }) : null,
       picked: got.scope && got.scope.one ? got.scope.one : null,
       teamOf: function (i) { var p = team[i] && people[team[i].id], k; if (!p) return null; if (p.team_id) return p.team_id; k = (got.teams || []).filter(function (x) { return x.manager_id === p.id; })[0]; return k ? k.id : null; },
-      before: function (i) { var b = got.before && got.before[ids[i]]; return b === undefined ? null : b; },
       manager: manager, team: team, companies: companies, products: PRODUCTS, why: WHY,
       events: function () { return events.concat(follow); },
       dateOf: dateOf, agoOf: agoOf, iso: iso, fromIso: fromIso,
@@ -663,6 +700,7 @@
       };
       return next(0);
     };
+    var more = function (company) { return pages('/rest/v1/mm_events?select=*&on_date=lt.' + since + (company ? '&company_id=eq.' + company : '') + '&order=on_date.asc,at_min.asc,id.asc'); };
     return Promise.all([
       MM.inventory.load(P.inventory),
       get('/rest/v1/mm_people?select=id,name,title,staff_code,role,team_id,active'),
@@ -677,11 +715,18 @@
          does not have them yet, so the page works the same on a database before that paste. */
       soft('/rest/v1/mm_companies?select=id&assigned=eq.true'),
       soft('/rest/v1/mm_company_agents?select=company_id,person_id'),
-      soft('/rest/v1/mm_company_asks?select=company_id,person_id,status')
+      soft('/rest/v1/mm_company_asks?select=company_id,person_id,status'),
+      /* Round 1: the summary of everything before them, and the reservations of that time still open */
+      MM.auth.call('/rest/v1/rpc/mm_older', { method: 'POST', body: { p_before: since } }).then(function (x) { return x.status === 200 && x.body && Array.isArray(x.body.groups) ? x.body : null; }, function () { return null; })
     ]).then(function (a) {
+      /* no summary (a store that does not have it yet): the older entries themselves, so nothing is ever left out in silence */
+      return a[9] ? a : more().then(function (rows) { a[4] = rows.concat(a[4]); return a; });
+    }).then(function (a) {
+      var sum = a[9] || { groups: [], open: [] };
+      a[4] = (sum.open || []).concat(a[4]);
       var mineT = s.role === 'director' ? (a[2] || []).filter(function (x) { return x.director_id === s.id; }).map(function (x) { return x.id; }) : [];
       var scope = one && mineT.indexOf(one) !== -1 ? { teams: [one], one: one } : undefined;
-      var make = function () { return buildStore(a[0], { people: a[1], teams: a[2], companies: a[3], events: a[4], follow: a[5], given: a[6], agents: a[7], asks: a[8], scope: scope }, s); };
+      var make = function () { return buildStore(a[0], { people: a[1], teams: a[2], companies: a[3], events: a[4], follow: a[5], given: a[6], agents: a[7], asks: a[8], scope: scope, past: sum.groups, more: more }, s); };
       /* build 132: making the book out of the answers is real work, and on My activity they can arrive
          while the pulse is drawing its lines. Then it waits for the lines to rest (MM.entry.calm, js/manager.js). */
       var e = MM.entry;
@@ -698,13 +743,12 @@
     var P = moray();
     if (!P || !P.inventory || !MM.adminBook || !MM.adminBook.state) return Promise.reject(new Error('The manager view is not set up.'));
     return MM.inventory.load(P.inventory).then(function (inv) {
-      var S = MM.adminBook.state(), from = new Date(); from.setHours(0, 0, 0, 0); from.setDate(from.getDate() - SPAN);
-      var since = from.getFullYear() + '-' + String(from.getMonth() + 1).padStart(2, '0') + '-' + String(from.getDate()).padStart(2, '0');
+      var S = MM.adminBook.state();
       var dir = S.people.filter(function (p) { return p.role === 'director' && p.active && S.teams.some(function (x) { return x.director_id === p.id; }); })[0];
       if (!dir) throw new Error('The manager view is not set up.');
       var his = S.teams.filter(function (x) { return x.director_id === dir.id; }).map(function (x) { return x.id; });
       var scope = one && his.indexOf(one) !== -1 ? { teams: [one], one: one } : { teams: his };
-      var got = { people: S.people, teams: S.teams, companies: S.companies, events: S.events.filter(function (r) { return r.on_date >= since; }), follow: [],
+      var got = { people: S.people, teams: S.teams, companies: S.companies, events: S.events, follow: [],
         given: S.companies.filter(function (c) { return c.assigned; }).map(function (c) { return { id: c.id }; }), agents: S.agents || [], asks: S.asks || [], scope: scope };
       var B = buildStore(inv, got, Object.assign({}, s, { id: dir.id, role: 'director', name: dir.name }));
       B.demo = true; B.live = false;
