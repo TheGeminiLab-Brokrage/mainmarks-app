@@ -51,12 +51,18 @@
     catch (e) { return false; }
   }
   /* navigator.share, but it always settles: a promise that never resolves is
-     an error nowhere, so give it a minute and then call it one */
+     an error nowhere, so give it a minute and then call it one.
+     build 242: NOT on an iPhone. Its answer comes only when the panel closes, and choosing
+     the chats takes longer than a minute: a good send was then called a failed one, its
+     picture was saved over the app, and one that was cancelled later still counted. Other
+     phones: ten minutes. */
+  function iphone() { return /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1); }
   function shareOrTimeOut(payload) {
+    if (iphone()) { try { return navigator.share(payload); } catch (e) { return Promise.reject(e); } }
     return Promise.race([
       navigator.share(payload),
       new Promise(function (ok, no) {
-        setTimeout(function () { var e = new Error('share timed out'); e.name = 'TimeoutError'; no(e); }, 60000);
+        setTimeout(function () { var e = new Error('share timed out'); e.name = 'TimeoutError'; no(e); }, 600000);
       })
     ]);
   }
