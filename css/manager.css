@@ -1384,3 +1384,11 @@ html[dir="rtl"] .tf238.ms.me { -webkit-mask-image: linear-gradient(to left, tran
 
 /* build 243, a sales agent changes team: who has the company now, under its row */
 .rows > .row .now243 { grid-column: 1 / -1; font-size: 11.5px; line-height: 1.4; color: var(--mut); margin-top: 2px; text-align: start; }
+
+/* build 244, the tick list of one person's companies */
+.op.th244 > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.op.th244 small { display: block; font-size: 12px; text-align: start; }
+.op.th244 .adm-tick { flex: none; }
+.op.th244[aria-pressed="true"] .adm-tick { background: var(--acc); border-color: var(--acc); }
+.op.th244[aria-pressed="true"] .adm-tick::after { content: ""; position: absolute; left: 5px; top: 1px; width: 5px; height: 10px; border: solid #000; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+body.adm-page .ops.win#thL { max-height: 38dvh; }
