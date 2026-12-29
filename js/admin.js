@@ -1024,7 +1024,8 @@
       /* a manager sits under a director: the director, then a team he chooses; nothing is chosen for the admin */
       '<label class="fld" id="aDirBox">' + t('Its director') + '<select id="aDirE"><option value="">' + t('No director yet') + '</option>' + people.filter(function (x) { return x.active && x.role === 'director'; }).sort(byName).map(function (x) { return '<option value="' + esc(x.id) + '"' + (curTeam && curTeam.director_id === x.id ? ' selected' : '') + '>' + esc(x.name) + '</option>'; }).join('') + '</select></label>' +
       '<label class="fld" id="aMtBox">' + t('Which team will they lead?') + '<select id="aMt"></select></label>' +
-      '<p class="note">' + t('Moving a person to another team moves everything they recorded with them: the new manager sees it, the old manager no longer does.') + '</p>' +
+      /* build 243 (Muhanad, 29 Dec 2026): no question, one line. The companies go with the agent; the past stays where it was made */
+      '<p class="note" id="aMoves" hidden></p>' +
       '<p class="note bad" id="aErr" hidden></p><button class="btn" type="button" id="aSave">' + t('Save') + '</button></div>');
     if ($('aRole')) $('aRole').addEventListener('click', function (e) {
       var b = e.target.closest('[data-role]'); if (!b) return;
@@ -1045,8 +1046,15 @@
       var mgr = role === 'sales_manager';
       $('aTeamBox').hidden = mgr || !!NO_TEAM[role]; $('aDirBox').hidden = !mgr; $('aMtBox').hidden = !mgr;
       if (mgr) mtFill();
+      moves();
     }
     $('aDirE').addEventListener('change', mtFill);
+    function moves() {
+      var to = $('aTeam').value, on = p.role === 'sales' && role === 'sales' && !!p.team_id && !!to && to !== p.team_id, n = companies.filter(function (c) { return !c.pending && !c.merged_into && (circle[c.id] || []).indexOf(p.id) !== -1; }).length;
+      $('aMoves').hidden = !on; if (!on) return;
+      $('aMoves').innerHTML = (n ? '<b>' + (n === 1 ? t('One company goes with {name}.', { name: nm(p.name) }) : t('{n} companies go with {name}.', { n: n, name: nm(p.name) })) + '</b> ' : '') + t('What was done so far stays with the old manager. The new manager counts from today.');
+    }
+    $('aTeam').addEventListener('change', moves);
     show();
     $('aSave').addEventListener('click', function () {
       var name = $('aName').value.replace(/\s+/g, ' ').trim(), mgr = role === 'sales_manager', teamId = NO_TEAM[role] || mgr ? null : $('aTeam').value || null;

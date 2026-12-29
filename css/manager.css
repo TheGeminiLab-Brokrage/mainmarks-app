@@ -1381,3 +1381,6 @@ html[dir="rtl"] .tf238.ms.me { -webkit-mask-image: linear-gradient(to left, tran
 .fm-notes b { font-size: 11.5px; font-weight: 600; color: var(--mut); } .fm-notes span { font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
 .row.fm-r .nm { white-space: normal; overflow: visible; overflow-wrap: anywhere; line-height: 1.3; }   /* a long company name takes a second line, never "..." */
 #fmWants .go, .go[data-fmlist], .go[data-fmwants] { min-height: 44px; }
+
+/* build 243, a sales agent changes team: who has the company now, under its row */
+.rows > .row .now243 { grid-column: 1 / -1; font-size: 11.5px; line-height: 1.4; color: var(--mut); margin-top: 2px; text-align: start; }
